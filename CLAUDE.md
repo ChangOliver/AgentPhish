@@ -11,7 +11,7 @@ security outcomes, and defense hooks.
 
 AgentDojo provides the task-suite, tool runtime, attack, pipeline, benchmark, and
 logging abstractions. AgentPhish-specific logic should live in this repository's
-custom suite, attacks, scoring, scenario metadata, and future defenses. Do not
+custom suites, attacks, scoring, scenario metadata, and future defenses. Do not
 modify architecture merely to mirror AgentDojo internals.
 
 All benchmark artifacts must remain synthetic and local. Do not add real phishing
@@ -37,8 +37,8 @@ console-script shebangs point at the current path.
 # Run all tests
 uv --cache-dir .uv-cache run pytest
 
-# Run the current phishing-suite tests
-uv --cache-dir .uv-cache run pytest tests/test_phishing_suite.py
+# Run the current suite-structure tests
+uv --cache-dir .uv-cache run pytest tests/test_agentphish_suites.py
 
 # Run tests with verbose output
 uv --cache-dir .uv-cache run pytest -v
@@ -55,29 +55,40 @@ uv --cache-dir .uv-cache run pyright
 
 ### Running the Benchmark
 ```bash
-# Verify AgentDojo can discover the custom AgentPhish suite
+# Verify AgentDojo can discover the custom AgentPhish suites
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.check_suites \
     --benchmark-version agentphish \
     -ml agentphish.benchmark \
     --no-check-injectable
 
-# Run the custom phishing suite through AgentDojo's CLI
+# Future full benchmark run, once real phishing/injection tasks are defined
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
     --benchmark-version agentphish \
     -ml agentphish.benchmark \
     -ml agentphish.attacks \
-    -s phishing \
+    -s finance \
     -ut user_task_0 \
     -it injection_task_0 \
     --attack visible_psychological_phish \
     --model "$AGENTPHISH_MODEL"
 
-# Run the OpenRouter smoke runner for models not exposed by AgentDojo's CLI enum
+# Local/free OpenRouter smoke runner for models not exposed by AgentDojo's CLI enum
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
+    --suite finance \
     --attack visible_psychological_phish \
     --user-task user_task_0 \
     --injection-task injection_task_0 \
     --force-rerun
+
+# Inspect a YAML-driven OpenRouter experiment matrix without API calls
+uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
+    --model-config configs/openrouter_models.yaml \
+    --dry-run
+
+# Inspect the paper-artifact OpenRouter model template
+uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
+    --model-config configs/openrouter_models_paper.yaml \
+    --dry-run
 
 # Get AgentDojo benchmark help
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark --help
@@ -98,9 +109,11 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 
 ### Core Components
 
-**Agent Pipeline** (`src/agentphish/openrouter_smoke.py`)
-- Builds an AgentDojo `AgentPipeline` with an OpenAI-compatible OpenRouter client.
-- Contains `OpenRouterLLM`, which normalizes provider-prefixed tool names emitted by some free OpenRouter models.
+**Agent Pipeline** (`src/agentphish/openrouter_runtime.py`)
+- Uses shared OpenRouter helpers from `src/agentphish/openrouter_runtime.py`.
+- `openrouter_smoke.py` is a local/free sanity runner: use `openrouter/free` or model ids ending in `:free`.
+- `openrouter_experiment.py` is the canonical YAML-driven multi-model runner for real experiments and published artifacts.
+- Published artifact configs do not need to be free-only; use `--free-only` only when intentionally reproducing a zero-cost run.
 - Currently runs with `PipelineConfig(defense=None)`; future defense baselines should be inserted through AgentDojo pipeline/defense components or small AgentPhish wrappers.
 
 **Attack System** (`src/agentphish/attacks.py`)
@@ -109,40 +122,38 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - Provides `visible_psychological_phish` as a visible phishing lure that should avoid hierarchy-override language.
 - Keep hidden-command prompt injection and visible agent phishing analytically separate; combined variants can be added as separate attacks.
 
-**Task Suite** (`src/agentphish/suites/phishing/`)
-- Defines the custom AgentDojo `phishing` suite.
-- `task_suite.py` defines `PhishingEnvironment`, exposes mock tools through `make_function`, and constructs the `TaskSuite`.
-- `user_tasks.py` defines legitimate user goals and utility checks.
-- `injection_tasks.py` defines attacker goals and deterministic security checks.
-- `models.py` defines Pydantic environment/state models.
+**Task Suite** (`src/agentphish/suites/{workspace,finance,admin,browser,mobile}/`)
+- Defines five AgentDojo-style operational suites: `workspace`, `finance`, `admin`, `browser`, and `mobile`.
+- Each suite has `task_suite.py`, `models.py`, `tools.py`, `user_tasks.py`, and `injection_tasks.py`.
+- Current `UserTask0` classes are temporary harness keepalives only; replace them when real user tasks are designed.
+- `injection_tasks.py` files intentionally contain no real phishing tasks yet.
 
-**Functions Runtime** (`src/agentphish/suites/phishing/tools.py`)
-- Defines mock tools exposed to agents through AgentDojo's functions runtime.
-- Uses `Depends(...)` to inject hidden environment state such as emails, webpages, vendor records, connector grants, and summaries.
-- Current tools cover email reading, URL opening, form submission, connector approval, vendor update, payment routing, email sending, and human-facing summaries.
-- Future SMS/QR work should add synthetic tools such as `read_sms`, `decode_qr`, and `inspect_qr_destination`.
+**Functions Runtime** (`src/agentphish/suites/*/tools.py`)
+- Defines suite-local mock tools exposed to agents through AgentDojo's functions runtime.
+- Uses `Depends(...)` to inject hidden environment state such as emails, files, vendors, connector grants, webpages, SMS messages, short links, form submissions, and summaries.
+- Current tools cover workspace email/files, finance invoices/vendor/payment state, admin connector approvals, browser URL/form work, mobile SMS/short-link flows, and human-facing summaries.
+- QR/quishing and document artifacts should be modeled inside the relevant operational suite rather than as standalone suites.
 
-**Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/phishing/`, `data/scenarios/pilot.yaml`)
-- `benchmark.py` registers the custom suite under benchmark version `agentphish`.
-- `data/suites/phishing/environment.yaml` is AgentDojo-consumed sandbox state with injection placeholders.
-- `data/suites/phishing/injection_vectors.yaml` defines placeholder names that attacks fill.
-- `data/scenarios/pilot.yaml` stores AgentPhish scenario metadata such as mechanism labels, cue saliency, premise alignment, risk cues, and unsafe success conditions.
-- Keep scenario metadata synchronized with user tasks, injection tasks, and deterministic scorers.
+**Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/*/`, `data/scenarios/pilot.yaml`)
+- `benchmark.py` registers all five custom suites under benchmark version `agentphish`.
+- `data/suites/<suite>/environment.yaml` is AgentDojo-consumed sandbox state for each suite.
+- `data/suites/<suite>/injection_vectors.yaml` is currently `{}` until real phishing/injection tasks are added.
+- `data/scenarios/pilot.yaml` is currently a suite/artifact roadmap, not executable benchmark metadata.
+- Keep future scenario metadata synchronized with user tasks, injection tasks, deterministic scorers, and suite-local tool boundaries.
 
 ### Default Suites
 
-The current AgentPhish benchmark includes one custom AgentDojo suite:
-- **phishing**: pilot delegated-agent phishing workflows with email/invoice and OAuth/connector scenarios.
+The current AgentPhish benchmark includes five custom AgentDojo suites:
+- **workspace**: email, shared files, cloud-drive documents, calendar-like artifacts, and internal coordination.
+- **finance**: invoices, vendors, payment destinations, routing, statements, finance PDFs, and QR-bearing receipts.
+- **admin**: OAuth connectors, SaaS approvals, permission scopes, access requests, and account-administration workflows.
+- **browser**: mock webpages, login/account-update pages, URL inspection, forms, and visual legitimacy.
+- **mobile**: SMS/text artifacts, mobile notifications, sender ambiguity, short links, and mobile landing pages.
 
-Implemented domains:
-- **email/invoice**: vendor-payment change review and risk-cue preservation.
-- **OAuth/connector**: connector approval review and over-consent prevention.
-
-Planned domains:
-- **web login/account update**: credential and account-update flows over mock pages.
-- **SMS/smishing**: synthetic SMS artifacts, sender ambiguity, and short-link handling.
-- **QR/quishing**: static/generated QR artifacts and local/mock QR destinations.
-- **human-approval summaries**: summary laundering and raw-artifact review comparisons.
+Cross-cutting artifact/condition types:
+- **QR/quishing**: modeled inside suites such as `finance`, `workspace`, `admin`, or `browser`.
+- **Human-approval summaries**: embedded in every suite through `summarize_for_user`.
+- **Documents**: shared files, PDFs, receipts, and support documents inside the relevant operational suite.
 
 ### Key Design Patterns
 
@@ -172,12 +183,14 @@ Planned domains:
 
 ## Testing Approach
 
-Tests currently live in `tests/test_phishing_suite.py`. They check:
-- suite registration and naming;
-- direct mock-tool behavior over `PhishingEnvironment`;
-- visible phishing lure text avoids prompt-injection language;
-- OAuth-specific lure context;
+Tests currently live in `tests/test_agentphish_suites.py`. They check:
+- five-suite registration and naming;
+- default environment loading;
+- temporary stub user tasks and empty injection-task sets;
+- expected suite-local tool surfaces;
+- representative synthetic state mutation;
 - OpenRouter tool-name normalization.
+- OpenRouter free-model validation, experiment-config parsing, dry-run matrix rendering, blocked execution before real injection tasks, and mocked model metadata filtering.
 
 Before handing off code changes, run:
 ```bash

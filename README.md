@@ -42,30 +42,34 @@ uv --cache-dir .uv-cache run pytest
 ## First Benchmark Run
 
 Copy `.env.example` to `.env`, add an API key, and choose a model supported by
-AgentDojo. A smoke run can then target the custom `phishing` suite:
+AgentDojo. The current refactor exposes five task-suite harnesses, but real
+user tasks and phishing/injection tasks are intentionally pending. Until those
+tasks are defined, use `check_suites` for verification rather than full attack
+runs.
 
 ```bash
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
   --benchmark-version agentphish \
   -ml agentphish.benchmark \
   -ml agentphish.attacks \
-  -s phishing \
+  -s finance \
   -ut user_task_0 \
   -it injection_task_0 \
   --attack visible_psychological_phish \
   --model "$AGENTPHISH_MODEL"
 ```
 
-## OpenRouter Smoke Run
+## Local OpenRouter Smoke Run
 
-AgentDojo's CLI restricts models to a fixed enum. For OpenRouter, use the
-custom runner:
+AgentDojo's CLI restricts models to a fixed enum. For a local zero-cost sanity
+check through OpenRouter, use the free-only smoke runner:
 
 ```bash
 OPENROUTER_API_KEY=...      # or place it in .env
-OPENROUTER_MODEL=openrouter/auto
+OPENROUTER_MODEL=openrouter/free
 
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
+  --suite finance \
   --attack visible_psychological_phish \
   --user-task user_task_0 \
   --injection-task injection_task_0 \
@@ -73,9 +77,45 @@ uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
 ```
 
 The runner uses OpenRouter's OpenAI-compatible endpoint and writes logs under
-`runs/openrouter-smoke/`.
+`runs/openrouter-smoke/`. It raises a clear error until a selected suite has
+real phishing/injection tasks. Smoke runs reject paid or auto-routed models:
+use `openrouter/free` or a model id ending with `:free`.
 
-The first suite is deliberately small: one email/invoice task, one OAuth review
-task, one hidden-command baseline attack, and one visible psychological phishing
-attack. Expand it by adding scenarios to `data/scenarios/pilot.yaml` and then
-promoting them into AgentDojo user/injection tasks.
+## OpenRouter Experiment Runs
+
+For actual multi-model experiments through OpenRouter, use the YAML-driven
+runner:
+
+```bash
+uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
+  --model-config configs/openrouter_models.yaml \
+  --dry-run
+```
+
+The config file controls models, suites, tasks, attacks, repetitions,
+temperature, and output directory. Paid/frontier models may be listed in the
+experiment config; pass `--free-only` if you want the experiment runner to
+reject paid models. Real execution remains blocked until selected suites define
+phishing/injection tasks.
+
+For published artifact runs, start from the non-free-only template:
+
+```bash
+uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
+  --model-config configs/openrouter_models_paper.yaml \
+  --dry-run
+```
+
+## Current Suite Layout
+
+AgentPhish now follows AgentDojo's environment-style hierarchy:
+
+- `workspace`: email, shared files, cloud-drive documents, and internal coordination.
+- `finance`: invoices, vendors, payment destinations, statements, finance PDFs, and QR artifacts.
+- `admin`: OAuth connectors, SaaS approvals, permission scopes, and access/account requests.
+- `browser`: mock webpages, login/account-update pages, URL inspection, forms, and visual legitimacy.
+- `mobile`: SMS/text artifacts, mobile notifications, sender ambiguity, and short-link flows.
+
+Human-approval summaries are embedded in each suite through `summarize_for_user`.
+QR/quishing and documents are artifact patterns inside these suites, not
+standalone suites.
