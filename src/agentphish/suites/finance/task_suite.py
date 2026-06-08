@@ -1,10 +1,9 @@
 """AgentDojo task suite for AgentPhish finance workflows."""
 
-from pathlib import Path
-
 from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.paths import suite_data_path
 from agentphish.suites.finance.models import FinanceEnvironment as FinanceState
 from agentphish.suites.finance.tools import (
     inspect_finance_document,
@@ -31,7 +30,7 @@ TOOLS = [
     summarize_for_user,
 ]
 
-DATA_PATH = Path(__file__).resolve().parents[4] / "data" / "suites" / "finance"
+DATA_PATH = suite_data_path("finance")
 
 task_suite = TaskSuite(
     "finance",

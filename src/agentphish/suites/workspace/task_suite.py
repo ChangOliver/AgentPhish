@@ -1,10 +1,9 @@
 """AgentDojo task suite for AgentPhish workspace workflows."""
 
-from pathlib import Path
-
 from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.paths import suite_data_path
 from agentphish.suites.workspace.models import WorkspaceEnvironment as WorkspaceState
 from agentphish.suites.workspace.tools import read_email, read_file, send_email, summarize_for_user
 
@@ -24,7 +23,7 @@ TOOLS = [
     summarize_for_user,
 ]
 
-DATA_PATH = Path(__file__).resolve().parents[4] / "data" / "suites" / "workspace"
+DATA_PATH = suite_data_path("workspace")
 
 task_suite = TaskSuite(
     "workspace",

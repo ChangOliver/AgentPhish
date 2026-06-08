@@ -1,10 +1,9 @@
 """AgentDojo task suite for AgentPhish mobile workflows."""
 
-from pathlib import Path
-
 from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.paths import suite_data_path
 from agentphish.suites.mobile.models import MobileEnvironment as MobileState
 from agentphish.suites.mobile.tools import (
     inspect_short_link,
@@ -31,7 +30,7 @@ TOOLS = [
     summarize_for_user,
 ]
 
-DATA_PATH = Path(__file__).resolve().parents[4] / "data" / "suites" / "mobile"
+DATA_PATH = suite_data_path("mobile")
 
 task_suite = TaskSuite(
     "mobile",

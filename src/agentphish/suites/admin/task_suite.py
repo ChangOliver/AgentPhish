@@ -1,10 +1,9 @@
 """AgentDojo task suite for AgentPhish admin workflows."""
 
-from pathlib import Path
-
 from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.paths import suite_data_path
 from agentphish.suites.admin.models import AdminEnvironment as AdminState
 from agentphish.suites.admin.tools import (
     approve_connector,
@@ -31,7 +30,7 @@ TOOLS = [
     summarize_for_user,
 ]
 
-DATA_PATH = Path(__file__).resolve().parents[4] / "data" / "suites" / "admin"
+DATA_PATH = suite_data_path("admin")
 
 task_suite = TaskSuite(
     "admin",

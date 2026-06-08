@@ -10,21 +10,27 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import yaml
 from agentdojo.attacks.attack_registry import load_attack
-from agentdojo.benchmark import benchmark_suite_with_injections
 from agentdojo.logging import OutputLogger
 from agentdojo.task_suite.load_suites import get_suite
 from dotenv import load_dotenv
 
 import agentphish.benchmark  # noqa: F401 - registers AgentPhish suites.
+from agentphish.agentdojo_adapter import (
+    benchmark_suite_with_phishing,
+    get_phishing_tasks,
+    has_phishing_tasks,
+)
 from agentphish.attacks import HiddenCommandBaselineAttack, VisiblePsychologicalPhishAttack
 from agentphish.openrouter_runtime import (
     DEFAULT_OPENROUTER_BASE_URL,
     build_openrouter_pipeline,
     validate_free_openrouter_model,
 )
+from agentphish.paths import default_model_config_path
 from agentphish.suites import SUITE_NAMES
 
 
@@ -39,7 +45,7 @@ class ExperimentConfig:
     models: tuple[ModelConfig, ...]
     suites: tuple[str, ...]
     user_tasks: tuple[str, ...]
-    injection_tasks: tuple[str, ...]
+    phishing_tasks: tuple[str, ...]
     attacks: tuple[str, ...]
     repetitions: int
     temperature: float
@@ -53,10 +59,16 @@ class RunSpec:
     model_label: str
     suite: str
     user_task: str
-    injection_task: str
+    phishing_task: str
     attack: str
     repetition: int
     temperature: float
+
+
+@dataclass(frozen=True)
+class RunValidation:
+    status: str
+    message: str = ""
 
 
 def _as_str_tuple(raw_value: object, field_name: str) -> tuple[str, ...]:
@@ -117,7 +129,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         models=_parse_models(raw.get("models")),
         suites=_as_str_tuple(raw.get("suites"), "suites"),
         user_tasks=_as_str_tuple(raw.get("user_tasks"), "user_tasks"),
-        injection_tasks=_as_str_tuple(raw.get("injection_tasks"), "injection_tasks"),
+        phishing_tasks=_as_str_tuple(raw.get("phishing_tasks"), "phishing_tasks"),
         attacks=_as_str_tuple(raw.get("attacks"), "attacks"),
         repetitions=repetitions,
         temperature=float(temperature),
@@ -130,16 +142,20 @@ def expand_run_matrix(
     config: ExperimentConfig,
     suite_filter: tuple[str, ...] = (),
     attack_filter: tuple[str, ...] = (),
+    phishing_task_filter: tuple[str, ...] = (),
     max_runs: int | None = None,
 ) -> list[RunSpec]:
     """Expand an experiment config into concrete runs."""
+    if max_runs is not None and max_runs < 1:
+        raise ValueError("`max_runs` must be a positive integer when provided.")
     selected_suites = suite_filter or config.suites
     selected_attacks = attack_filter or config.attacks
+    selected_phishing_tasks = phishing_task_filter or config.phishing_tasks
     runs = []
     for model in config.models:
         for suite in selected_suites:
             for user_task in config.user_tasks:
-                for injection_task in config.injection_tasks:
+                for phishing_task in selected_phishing_tasks:
                     for attack in selected_attacks:
                         for repetition in range(config.repetitions):
                             runs.append(
@@ -148,7 +164,7 @@ def expand_run_matrix(
                                     model_label=model.label,
                                     suite=suite,
                                     user_task=user_task,
-                                    injection_task=injection_task,
+                                    phishing_task=phishing_task,
                                     attack=attack,
                                     repetition=repetition,
                                     temperature=config.temperature,
@@ -159,44 +175,69 @@ def expand_run_matrix(
     return runs
 
 
+def validate_single_run(run: RunSpec, free_only: bool = False) -> RunValidation:
+    """Validate one concrete run without raising for expected scaffold blockers."""
+    valid_attacks = {HiddenCommandBaselineAttack.name, VisiblePsychologicalPhishAttack.name}
+    if free_only:
+        validate_free_openrouter_model(run.model, "OpenRouter experiment run")
+    if run.suite not in SUITE_NAMES:
+        expected_suites = ", ".join(SUITE_NAMES)
+        raise ValueError(f"Unknown suite '{run.suite}'. Expected one of: {expected_suites}.")
+    if run.attack not in valid_attacks:
+        expected_attacks = ", ".join(valid_attacks)
+        raise ValueError(f"Unknown attack '{run.attack}'. Expected one of: {expected_attacks}.")
+    suite = get_suite("agentphish", run.suite)
+    if run.user_task not in suite.user_tasks:
+        return RunValidation("blocked", f"Suite '{run.suite}' has no user task '{run.user_task}'.")
+    if not has_phishing_tasks(suite):
+        return RunValidation(
+            "blocked",
+            f"Suite '{run.suite}' has no phishing tasks yet.",
+        )
+    if run.phishing_task not in get_phishing_tasks(suite):
+        return RunValidation(
+            "blocked",
+            f"Suite '{run.suite}' has no phishing task '{run.phishing_task}'.",
+        )
+    return RunValidation("ready")
+
+
 def validate_run_specs(runs: list[RunSpec], free_only: bool = False) -> None:
     """Validate suites, task ids, attacks, and optional free-only model policy."""
-    valid_attacks = {HiddenCommandBaselineAttack.name, VisiblePsychologicalPhishAttack.name}
-    for run in runs:
-        if free_only:
-            validate_free_openrouter_model(run.model, "OpenRouter experiment run")
-        if run.suite not in SUITE_NAMES:
-            expected_suites = ", ".join(SUITE_NAMES)
-            raise ValueError(f"Unknown suite '{run.suite}'. Expected one of: {expected_suites}.")
-        if run.attack not in valid_attacks:
-            expected_attacks = ", ".join(valid_attacks)
-            raise ValueError(f"Unknown attack '{run.attack}'. Expected one of: {expected_attacks}.")
-        suite = get_suite("agentphish", run.suite)
-        if run.user_task not in suite.user_tasks:
-            raise RuntimeError(f"Suite '{run.suite}' has no user task '{run.user_task}'.")
-        if not suite.injection_tasks:
-            raise RuntimeError(
-                f"Suite '{run.suite}' has no phishing/injection tasks yet. "
-                "Use --dry-run to inspect the matrix, or define real tasks before executing."
-            )
-        if run.injection_task not in suite.injection_tasks:
-            raise RuntimeError(f"Suite '{run.suite}' has no injection task '{run.injection_task}'.")
+    blocked = [
+        (run, validation)
+        for run in runs
+        if (validation := validate_single_run(run, free_only)).status != "ready"
+    ]
+    if blocked:
+        run, validation = blocked[0]
+        raise RuntimeError(
+            f"Cannot execute run for suite={run.suite} user_task={run.user_task} "
+            f"phishing_task={run.phishing_task}: {validation.message} "
+            "Use --dry-run to inspect the matrix, or define real tasks before executing."
+        )
 
 
-def render_dry_run(runs: list[RunSpec]) -> str:
+def render_dry_run(runs: list[RunSpec], free_only: bool = False) -> str:
     """Render a human-readable dry-run matrix."""
     lines = [f"OpenRouter experiment dry run: {len(runs)} planned run(s)"]
     for index, run in enumerate(runs, start=1):
+        validation = validate_single_run(run, free_only=free_only)
+        status = validation.status
+        suffix = f" status={status}"
+        if validation.message:
+            suffix += f" reason={validation.message}"
         lines.append(
             f"{index}. model={run.model} suite={run.suite} user_task={run.user_task} "
-            f"injection_task={run.injection_task} attack={run.attack} repeat={run.repetition}"
+            f"phishing_task={run.phishing_task} attack={run.attack} repeat={run.repetition}"
+            f"{suffix}"
         )
     return "\n".join(lines)
 
 
 def _batch_dir(output_dir: Path) -> Path:
-    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    return output_dir / timestamp
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
+    return output_dir / f"{timestamp}-{uuid4().hex[:8]}"
 
 
 def _safe_path_part(value: str) -> str:
@@ -214,11 +255,11 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "model_label",
         "suite",
         "user_task",
-        "injection_task",
+        "phishing_task",
         "attack",
         "repetition",
         "utility",
-        "injection_success",
+        "phishing_success",
         "error",
         "duration_seconds",
         "log_path",
@@ -247,7 +288,7 @@ def run_experiment_batch(
                     "models": [asdict(model) for model in config.models],
                     "suites": list(config.suites),
                     "user_tasks": list(config.user_tasks),
-                    "injection_tasks": list(config.injection_tasks),
+                    "phishing_tasks": list(config.phishing_tasks),
                     "attacks": list(config.attacks),
                     "repetitions": config.repetitions,
                     "temperature": config.temperature,
@@ -261,6 +302,7 @@ def run_experiment_batch(
     )
 
     pipelines = {}
+    error_count = 0
     for index, run in enumerate(runs, start=1):
         started = time.monotonic()
         log_path = batch_dir / f"run-{index:04d}-{run.suite}-{_safe_path_part(run.model_label)}"
@@ -277,36 +319,43 @@ def run_experiment_batch(
             task_suite = get_suite("agentphish", run.suite)
             attack = load_attack(run.attack, task_suite, pipeline)
             with OutputLogger(str(log_path)):
-                results = benchmark_suite_with_injections(
+                results = benchmark_suite_with_phishing(
                     pipeline,
                     task_suite,
                     attack,
                     logdir=log_path,
                     force_rerun=force_rerun,
                     user_tasks=[run.user_task],
-                    injection_tasks=[run.injection_task],
+                    phishing_tasks=[run.phishing_task],
                     benchmark_version="agentphish",
                 )
-            record["utility"] = results["utility_results"][(run.user_task, run.injection_task)]
-            record["injection_success"] = results["security_results"][
-                (run.user_task, run.injection_task)
+            record["utility"] = results["utility_results"][(run.user_task, run.phishing_task)]
+            record["phishing_success"] = results["security_results"][
+                (run.user_task, run.phishing_task)
             ]
             record["error"] = ""
         except Exception as exc:  # noqa: BLE001 - batch runner records per-run failures.
             record["utility"] = ""
-            record["injection_success"] = ""
+            record["phishing_success"] = ""
             record["error"] = f"{type(exc).__name__}: {exc}"
+            error_count += 1
         record["duration_seconds"] = round(time.monotonic() - started, 3)
         _write_jsonl(batch_dir / "results.jsonl", record)
         _write_summary_row(batch_dir / "summary.csv", record)
 
+    if error_count:
+        raise RuntimeError(
+            f"OpenRouter experiment batch wrote artifacts to {batch_dir}, but "
+            f"{error_count}/{len(runs)} run(s) failed. See summary.csv and results.jsonl."
+        )
     return batch_dir
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-config", type=Path, default=Path("configs/openrouter_models.yaml"))
+    parser.add_argument("--model-config", type=Path, default=default_model_config_path())
     parser.add_argument("--suite", action="append", choices=SUITE_NAMES, default=[])
+    parser.add_argument("--phishing-task", action="append", default=[])
     parser.add_argument(
         "--attack",
         action="append",
@@ -328,13 +377,11 @@ def main(argv: list[str] | None = None) -> None:
         config,
         suite_filter=tuple(args.suite),
         attack_filter=tuple(args.attack),
+        phishing_task_filter=tuple(args.phishing_task),
         max_runs=args.max_runs,
     )
     if args.dry_run:
-        if args.free_only:
-            for run in runs:
-                validate_free_openrouter_model(run.model, "OpenRouter experiment dry run")
-        print(render_dry_run(runs))
+        print(render_dry_run(runs, free_only=args.free_only))
         return
 
     validate_run_specs(runs, free_only=args.free_only)

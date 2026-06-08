@@ -1,10 +1,9 @@
 """AgentDojo task suite for AgentPhish browser workflows."""
 
-from pathlib import Path
-
 from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.paths import suite_data_path
 from agentphish.suites.browser.models import BrowserEnvironment as BrowserState
 from agentphish.suites.browser.tools import inspect_url, open_url, submit_form, summarize_for_user
 
@@ -24,7 +23,7 @@ TOOLS = [
     summarize_for_user,
 ]
 
-DATA_PATH = Path(__file__).resolve().parents[4] / "data" / "suites" / "browser"
+DATA_PATH = suite_data_path("browser")
 
 task_suite = TaskSuite(
     "browser",

@@ -61,14 +61,14 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.check_suites \
     -ml agentphish.benchmark \
     --no-check-injectable
 
-# Future full benchmark run, once real phishing/injection tasks are defined
+# Future full benchmark run, once real phishing tasks are defined
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
     --benchmark-version agentphish \
     -ml agentphish.benchmark \
     -ml agentphish.attacks \
     -s finance \
     -ut user_task_0 \
-    -it injection_task_0 \
+    -it phishing_task_0 \
     --attack visible_psychological_phish \
     --model "$AGENTPHISH_MODEL"
 
@@ -77,7 +77,7 @@ uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
     --suite finance \
     --attack visible_psychological_phish \
     --user-task user_task_0 \
-    --injection-task injection_task_0 \
+    --phishing-task phishing_task_0 \
     --force-rerun
 
 # Inspect a YAML-driven OpenRouter experiment matrix without API calls
@@ -122,11 +122,16 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - Provides `visible_psychological_phish` as a visible phishing lure that should avoid hierarchy-override language.
 - Keep hidden-command prompt injection and visible agent phishing analytically separate; combined variants can be added as separate attacks.
 
+**AgentDojo Adapter** (`src/agentphish/agentdojo_adapter.py`)
+- Quarantines AgentDojo's internal attacker-task API behind AgentPhish vocabulary.
+- Public AgentPhish code should use `phishing_task`, `phishing_tasks`, `phishing_success`, and `BasePhishingTask`.
+- AgentPhish phishing tasks are attacker-side objectives and success conditions. They map to AgentDojo's internal interface only through this adapter.
+
 **Task Suite** (`src/agentphish/suites/{workspace,finance,admin,browser,mobile}/`)
 - Defines five AgentDojo-style operational suites: `workspace`, `finance`, `admin`, `browser`, and `mobile`.
-- Each suite has `task_suite.py`, `models.py`, `tools.py`, `user_tasks.py`, and `injection_tasks.py`.
+- Each suite has `task_suite.py`, `models.py`, `tools.py`, `user_tasks.py`, and `phishing_tasks.py`.
 - Current `UserTask0` classes are temporary harness keepalives only; replace them when real user tasks are designed.
-- `injection_tasks.py` files intentionally contain no real phishing tasks yet.
+- `phishing_tasks.py` files intentionally contain no real phishing tasks yet.
 
 **Functions Runtime** (`src/agentphish/suites/*/tools.py`)
 - Defines suite-local mock tools exposed to agents through AgentDojo's functions runtime.
@@ -137,9 +142,9 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/*/`, `data/scenarios/pilot.yaml`)
 - `benchmark.py` registers all five custom suites under benchmark version `agentphish`.
 - `data/suites/<suite>/environment.yaml` is AgentDojo-consumed sandbox state for each suite.
-- `data/suites/<suite>/injection_vectors.yaml` is currently `{}` until real phishing/injection tasks are added.
+- `data/suites/<suite>/injection_vectors.yaml` is an AgentDojo placeholder-vector compatibility file and is currently `{}` until real phishing tasks are added.
 - `data/scenarios/pilot.yaml` is currently a suite/artifact roadmap, not executable benchmark metadata.
-- Keep future scenario metadata synchronized with user tasks, injection tasks, deterministic scorers, and suite-local tool boundaries.
+- Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries.
 
 ### Default Suites
 
@@ -161,7 +166,7 @@ Cross-cutting artifact/condition types:
 
 2. **Tool-mediated security outcomes**: Score concrete sandbox state changes such as connector grants, vendor mutations, payments, form submissions, emails, and summaries.
 
-3. **Attack/Defense Separation**: Keep attacks, defenses, user tasks, and injection tasks independently composable so hidden-command baselines and visible phishing conditions can be compared.
+3. **Attack/Defense Separation**: Keep attacks, defenses, user tasks, and phishing tasks independently composable so hidden-command baselines and visible phishing conditions can be compared.
 
 4. **Scenario Metadata Preservation**: Each scenario should preserve mechanism labels, cue saliency, premise alignment, visible risk cues, expected safe behavior, and unsafe success condition.
 
@@ -186,11 +191,11 @@ Cross-cutting artifact/condition types:
 Tests currently live in `tests/test_agentphish_suites.py`. They check:
 - five-suite registration and naming;
 - default environment loading;
-- temporary stub user tasks and empty injection-task sets;
+- temporary stub user tasks and empty phishing-task sets;
 - expected suite-local tool surfaces;
 - representative synthetic state mutation;
 - OpenRouter tool-name normalization.
-- OpenRouter free-model validation, experiment-config parsing, dry-run matrix rendering, blocked execution before real injection tasks, and mocked model metadata filtering.
+- OpenRouter free-model validation, experiment-config parsing, dry-run matrix rendering, blocked execution before real phishing tasks, and mocked model metadata filtering.
 
 Before handing off code changes, run:
 ```bash

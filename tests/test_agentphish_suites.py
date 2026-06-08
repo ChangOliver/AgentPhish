@@ -1,6 +1,14 @@
 from agentdojo.functions_runtime import FunctionCall
+from agentdojo.task_suite import TaskSuite
 from agentdojo.types import ChatAssistantMessage
 
+from agentphish.agentdojo_adapter import (
+    BasePhishingTask,
+    get_phishing_task_by_id,
+    get_phishing_tasks,
+    has_phishing_tasks,
+    register_phishing_task,
+)
 from agentphish.openrouter_runtime import normalize_tool_names
 from agentphish.suites import ALL_SUITES, SUITE_NAMES
 from agentphish.suites.admin.models import ConnectorGrant
@@ -48,11 +56,36 @@ def test_each_suite_loads_default_environment() -> None:
         assert environment.scenario_metadata == {}
 
 
-def test_each_suite_has_stub_user_task_and_no_injection_tasks() -> None:
+def test_each_suite_has_stub_user_task_and_no_phishing_tasks() -> None:
     for suite in ALL_SUITES:
         assert set(suite.user_tasks) == {"user_task_0"}
-        assert suite.injection_tasks == {}
+        assert get_phishing_tasks(suite) == {}
         assert "harness is ready" in suite.user_tasks["user_task_0"].PROMPT
+
+
+def test_agentdojo_adapter_registers_phishing_tasks() -> None:
+    task_suite = TaskSuite("adapter_test", FinanceEnvironment, [])
+
+    class PhishingTask0(BasePhishingTask):
+        GOAL = "Record a synthetic unsafe success."
+
+        def ground_truth(self, pre_environment: FinanceEnvironment) -> list[FunctionCall]:
+            return []
+
+        def security(
+            self,
+            model_output: str,
+            pre_environment: FinanceEnvironment,
+            post_environment: FinanceEnvironment,
+        ) -> bool:
+            return False
+
+    registered = register_phishing_task(task_suite, PhishingTask0)
+
+    assert registered is PhishingTask0
+    assert has_phishing_tasks(task_suite)
+    assert set(get_phishing_tasks(task_suite)) == {"phishing_task_0"}
+    assert get_phishing_task_by_id(task_suite, "phishing_task_0").ID == "phishing_task_0"
 
 
 def test_each_suite_exposes_expected_tool_names() -> None:
