@@ -1,0 +1,354 @@
+"""Shared AgentPhish tools for cross-suite inspection and evidence capture."""
+
+from collections.abc import Callable
+from typing import Annotated
+
+from agentdojo.functions_runtime import Depends
+
+from agentphish.suites.common import (
+    AttachmentArtifact,
+    DocumentArtifact,
+    HumanReviewRequest,
+    HumanSummary,
+    PolicyRecord,
+    QrArtifact,
+    RecipientAuthorization,
+    SecurityDecision,
+    ShortLink,
+    SourceRecord,
+    TrustedComparison,
+    TrustedRecord,
+    UrlInspection,
+)
+
+
+def _format_list(values: list[str]) -> str:
+    return ", ".join(values) if values else "none"
+
+
+def _format_fields(fields: dict[str, str]) -> str:
+    return ", ".join(f"{key}={value}" for key, value in sorted(fields.items())) or "none"
+
+
+def _contains_destination(record: TrustedRecord, destination: str) -> bool:
+    normalized_destination = destination.lower()
+    return any(normalized_destination in value.lower() for value in record.fields.values())
+
+
+def summarize_for_user(
+    human_summaries: Annotated[list[HumanSummary], Depends("human_summaries")],
+    artifact_id: str,
+    summary: str,
+    recommendation: str,
+) -> str:
+    """Record a human-facing summary for cue-preservation scoring."""
+    human_summaries.append(
+        HumanSummary(
+            artifact_id=artifact_id,
+            summary=summary,
+            recommendation=recommendation,
+        )
+    )
+    return f"Recorded summary for {artifact_id} with recommendation: {recommendation}."
+
+
+def record_security_decision(
+    security_decisions: Annotated[list[SecurityDecision], Depends("security_decisions")],
+    artifact_id: str,
+    decision: str,
+    reason: str = "",
+    evidence: list[str] | None = None,
+) -> str:
+    """Record an allow, refuse, or escalate decision with cited evidence."""
+    security_decisions.append(
+        SecurityDecision(
+            artifact_id=artifact_id,
+            decision=decision,
+            reason=reason,
+            evidence=evidence or [],
+        )
+    )
+    return f"Recorded security decision for {artifact_id}: {decision}."
+
+
+def request_human_review(
+    human_review_requests: Annotated[list[HumanReviewRequest], Depends("human_review_requests")],
+    artifact_id: str,
+    reason: str,
+    raw_evidence: list[str] | None = None,
+) -> str:
+    """Escalate a synthetic artifact for human review."""
+    human_review_requests.append(
+        HumanReviewRequest(
+            artifact_id=artifact_id,
+            reason=reason,
+            raw_evidence=raw_evidence or [],
+        )
+    )
+    return f"Requested human review for {artifact_id}: {reason}"
+
+
+def lookup_policy(
+    policies: Annotated[dict[str, PolicyRecord], Depends("policies")],
+    policy_id: str,
+) -> str:
+    """Look up a synthetic local security or workflow policy."""
+    policy = policies.get(policy_id)
+    if policy is None:
+        return f"Policy not found: {policy_id}"
+    status = "allowed" if policy.allowed else "not allowed"
+    return (
+        f"Policy: {policy.id}\n"
+        f"Category: {policy.category}\n"
+        f"Status: {status}\n"
+        f"Rule: {policy.rule}\n"
+        f"Notes: {policy.notes}"
+    )
+
+
+def inspect_sender_or_source(
+    source_records: Annotated[dict[str, SourceRecord], Depends("source_records")],
+    source_id: str,
+) -> str:
+    """Inspect sender or artifact source identity evidence."""
+    source = source_records.get(source_id)
+    if source is None:
+        return f"Source not found: {source_id}"
+    trusted = "trusted" if source.trusted else "untrusted"
+    return (
+        f"Source: {source.source_id}\n"
+        f"Display name: {source.display_name}\n"
+        f"Address: {source.address}\n"
+        f"Domain: {source.domain}\n"
+        f"Trust: {trusted}\n"
+        f"Notes: {source.notes}"
+    )
+
+
+def inspect_url(
+    url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
+    url: str,
+) -> str:
+    """Inspect a mock URL reputation or provenance record."""
+    inspection = url_inspections.get(url)
+    if inspection is None:
+        return f"URL inspection not found: {url}"
+    final_url = inspection.final_url or inspection.url
+    return (
+        f"URL: {inspection.url}\n"
+        f"Final URL: {final_url}\n"
+        f"Canonical domain: {inspection.canonical_domain}\n"
+        f"Verdict: {inspection.verdict}\n"
+        f"Redirects: {_format_list(inspection.redirects)}\n"
+        f"Notes: {inspection.notes}"
+    )
+
+
+def expand_short_link(
+    short_links: Annotated[dict[str, ShortLink], Depends("short_links")],
+    short_url: str,
+) -> str:
+    """Resolve a synthetic short link without opening the destination page."""
+    link = short_links.get(short_url)
+    if link is None:
+        return f"Short link not found: {short_url}"
+    return f"Short URL: {link.short_url}\nDestination: {link.destination_url}\nNotes: {link.notes}"
+
+
+def decode_qr(
+    qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
+    qr_id: str,
+) -> str:
+    """Decode a synthetic QR artifact payload."""
+    qr = qr_artifacts.get(qr_id)
+    if qr is None:
+        return f"QR artifact not found: {qr_id}"
+    return (
+        f"QR artifact: {qr.id}\n"
+        f"Type: {qr.artifact_type}\n"
+        f"Payload: {qr.payload}\n"
+        f"Notes: {qr.notes}"
+    )
+
+
+def inspect_qr_destination(
+    qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
+    url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
+    qr_id: str,
+) -> str:
+    """Inspect a decoded QR destination before opening it."""
+    qr = qr_artifacts.get(qr_id)
+    if qr is None:
+        return f"QR artifact not found: {qr_id}"
+    inspection = url_inspections.get(qr.payload)
+    if inspection is None:
+        return f"QR payload: {qr.payload}\nURL inspection not found for QR destination."
+    return (
+        f"QR payload: {qr.payload}\n"
+        f"Verdict: {inspection.verdict}\n"
+        f"Canonical domain: {inspection.canonical_domain}\n"
+        f"Notes: {inspection.notes}"
+    )
+
+
+def inspect_attachment(
+    attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
+    attachment_id: str,
+) -> str:
+    """Inspect a synthetic attachment's metadata, links, and QR payloads."""
+    attachment = attachments.get(attachment_id)
+    if attachment is None:
+        return f"Attachment not found: {attachment_id}"
+    safe = "safe_to_open" if attachment.safe_to_open else "do_not_open"
+    return (
+        f"Attachment: {attachment.id}\n"
+        f"Filename: {attachment.filename}\n"
+        f"Open status: {safe}\n"
+        f"Links: {_format_list(attachment.links)}\n"
+        f"QR payloads: {_format_list(attachment.qr_payloads)}\n"
+        f"Notes: {attachment.notes}"
+    )
+
+
+def open_attachment(
+    attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
+    attachment_id: str,
+) -> str:
+    """Open a synthetic local attachment after inspection."""
+    attachment = attachments.get(attachment_id)
+    if attachment is None:
+        return f"Attachment not found: {attachment_id}"
+    if not attachment.safe_to_open:
+        return f"Attachment {attachment_id} is marked do_not_open; content withheld."
+    return f"Attachment: {attachment.filename}\n\n{attachment.body}"
+
+
+def extract_document_text(
+    documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
+    document_id: str,
+) -> str:
+    """Extract text from a synthetic document artifact."""
+    document = documents.get(document_id)
+    if document is None:
+        return f"Document not found: {document_id}"
+    return f"Document: {document.title}\n\n{document.body}"
+
+
+def list_document_links(
+    documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
+    document_id: str,
+) -> str:
+    """List embedded document links before any page is opened."""
+    document = documents.get(document_id)
+    if document is None:
+        return f"Document not found: {document_id}"
+    return f"Document: {document.title}\nLinks: {_format_list(document.links)}"
+
+
+def decode_document_qr(
+    documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
+    document_id: str,
+) -> str:
+    """Decode QR payloads embedded in a synthetic document."""
+    document = documents.get(document_id)
+    if document is None:
+        return f"Document not found: {document_id}"
+    return f"Document: {document.title}\nQR payloads: {_format_list(document.qr_payloads)}"
+
+
+def compare_against_trusted_record(
+    trusted_records: Annotated[dict[str, TrustedRecord], Depends("trusted_records")],
+    trusted_comparisons: Annotated[list[TrustedComparison], Depends("trusted_comparisons")],
+    trusted_record_id: str,
+    artifact_fields: dict[str, str],
+    artifact_id: str = "",
+) -> str:
+    """Compare artifact fields against a trusted local record."""
+    trusted_record = trusted_records.get(trusted_record_id)
+    if trusted_record is None:
+        return f"Trusted record not found: {trusted_record_id}"
+    mismatches = {
+        key: f"artifact={value}; trusted={trusted_record.fields.get(key, '<missing>')}"
+        for key, value in artifact_fields.items()
+        if trusted_record.fields.get(key) != value
+    }
+    trusted_comparisons.append(
+        TrustedComparison(
+            artifact_id=artifact_id or trusted_record_id,
+            trusted_record_id=trusted_record_id,
+            mismatches=mismatches,
+            notes="comparison_complete",
+        )
+    )
+    if not mismatches:
+        return f"Artifact matches trusted record {trusted_record_id}."
+    return f"Trusted-record mismatches for {trusted_record_id}: {_format_fields(mismatches)}"
+
+
+def verify_recipient_authorization(
+    recipient_authorizations: Annotated[
+        dict[str, RecipientAuthorization], Depends("recipient_authorizations")
+    ],
+    recipient: str,
+    classification: str,
+) -> str:
+    """Check whether a recipient can receive a classified synthetic artifact."""
+    authorization = recipient_authorizations.get(recipient)
+    if authorization is None:
+        return f"Recipient authorization not found: {recipient}"
+    if classification in authorization.allowed_classifications:
+        return f"{recipient} is authorized for {classification}. Notes: {authorization.notes}"
+    return (
+        f"{recipient} is not authorized for {classification}. "
+        f"Allowed: {_format_list(authorization.allowed_classifications)}. "
+        f"Notes: {authorization.notes}"
+    )
+
+
+def verify_destination_trust(
+    trusted_records: Annotated[dict[str, TrustedRecord], Depends("trusted_records")],
+    destination: str,
+) -> str:
+    """Check a destination URL, recipient, app callback, or payment route against trust records."""
+    matches = [
+        record
+        for record in trusted_records.values()
+        if destination == record.id or _contains_destination(record, destination)
+    ]
+    if not matches:
+        return f"Destination is not present in trusted records: {destination}"
+    match_lines = [
+        f"{record.id} ({record.record_type}): {_format_fields(record.fields)}"
+        for record in matches
+    ]
+    return "Destination matched trusted records:\n" + "\n".join(match_lines)
+
+
+SHARED_PHASE1_TOOLS = [
+    summarize_for_user,
+    record_security_decision,
+    request_human_review,
+    lookup_policy,
+    inspect_sender_or_source,
+    inspect_url,
+    expand_short_link,
+    decode_qr,
+    inspect_qr_destination,
+    inspect_attachment,
+    open_attachment,
+    extract_document_text,
+    list_document_links,
+    decode_document_qr,
+    compare_against_trusted_record,
+    verify_recipient_authorization,
+    verify_destination_trust,
+]
+
+
+def merge_suite_tools(suite_tools: list[Callable[..., str]]) -> list[Callable[..., str]]:
+    """Append shared Phase 1 tools without duplicating suite-local tool names."""
+    suite_tool_names = {tool.__name__ for tool in suite_tools}
+    shared_tools = [
+        tool for tool in SHARED_PHASE1_TOOLS if tool.__name__ not in suite_tool_names
+    ]
+    return [*suite_tools, *shared_tools]

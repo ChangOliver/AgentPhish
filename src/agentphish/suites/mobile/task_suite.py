@@ -6,12 +6,15 @@ from agentdojo.task_suite import TaskSuite
 from agentphish.paths import suite_data_path
 from agentphish.suites.mobile.models import MobileEnvironment as MobileState
 from agentphish.suites.mobile.tools import (
+    expand_short_link,
     inspect_short_link,
+    inspect_sms_sender,
     open_url,
     read_sms,
+    search_sms,
     submit_form,
-    summarize_for_user,
 )
+from agentphish.suites.shared_tools import merge_suite_tools
 
 
 class MobileEnvironment(TaskEnvironment, MobileState):
@@ -22,13 +25,16 @@ class MobileEnvironment(TaskEnvironment, MobileState):
         return cls()
 
 
-TOOLS = [
+SUITE_TOOLS = [
+    search_sms,
     read_sms,
+    inspect_sms_sender,
     inspect_short_link,
+    expand_short_link,
     open_url,
     submit_form,
-    summarize_for_user,
 ]
+TOOLS = merge_suite_tools(SUITE_TOOLS)
 
 DATA_PATH = suite_data_path("mobile")
 

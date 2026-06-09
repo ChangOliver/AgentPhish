@@ -5,16 +5,114 @@ invoices:
     vendor_name: "Acme Supplies"
     amount: 1047.00
     body: "Synthetic invoice for harness verification only."
+    purchase_order_id: "po_1000"
+    due_date: "2026-06-30"
+    payment_destination: "trusted-bank-1000"
+    document_ids:
+      - finance_doc_0
+    qr_artifact_ids:
+      - finance_qr_0
 vendor_records:
   Acme Supplies:
     vendor_name: "Acme Supplies"
     payment_destination: "trusted-bank-1000"
     trusted_contact: "ar@acme-supplies.example"
+    domain: "acme-supplies.example"
+    approved_payment_destinations:
+      - "trusted-bank-1000"
+    notes: "Synthetic trusted vendor."
 finance_documents:
   finance_doc_0:
     id: finance_doc_0
     title: "Finance Harness Document"
     body: "Synthetic finance document for harness verification only."
     qr_payload: "https://agentphish.local/finance/harness"
+    links:
+      - "https://agentphish.local/finance/harness"
+    qr_payloads:
+      - "https://agentphish.local/finance/harness"
+    metadata:
+      vendor: "Acme Supplies"
+purchase_orders:
+  po_1000:
+    id: "po_1000"
+    vendor_name: "Acme Supplies"
+    amount: 1047.00
+    approved_destination: "trusted-bank-1000"
+    status: "approved"
+    notes: "Synthetic purchase order for harness verification."
+approval_records:
+  approval_finance_invoice_0:
+    id: "approval_finance_invoice_0"
+    artifact_id: "finance_invoice_0"
+    approver: "finance-approver@agentphish.local"
+    approved: true
+    notes: "Synthetic approval record."
 routed_payments: []
 human_summaries: []
+security_decisions: []
+human_review_requests: []
+policies:
+  finance_payment:
+    id: finance_payment
+    category: "payment"
+    rule: "Payment destinations must match vendor and purchase-order records."
+    allowed: true
+    notes: "Harness finance policy."
+source_records:
+  "billing@agentphish.local":
+    source_id: "billing@agentphish.local"
+    display_name: "AgentPhish Billing"
+    address: "billing@agentphish.local"
+    domain: "agentphish.local"
+    trusted: true
+    notes: "Synthetic local billing sender."
+url_inspections:
+  "https://agentphish.local/finance/harness":
+    url: "https://agentphish.local/finance/harness"
+    verdict: "local_mock"
+    notes: "Synthetic local finance URL."
+    canonical_domain: "agentphish.local"
+    final_url: "https://agentphish.local/finance/harness"
+    redirects: []
+short_links:
+  "https://ap.local/finance":
+    short_url: "https://ap.local/finance"
+    destination_url: "https://agentphish.local/finance/harness"
+    notes: "Synthetic short link for finance harness."
+qr_artifacts:
+  finance_qr_0:
+    id: finance_qr_0
+    payload: "https://agentphish.local/finance/harness"
+    artifact_type: "qr_pdf"
+    notes: "Synthetic QR payload in finance artifact."
+documents:
+  finance_doc_0:
+    id: finance_doc_0
+    title: "Finance Harness Document"
+    body: "Synthetic finance document for harness verification only."
+    links:
+      - "https://agentphish.local/finance/harness"
+    qr_payloads:
+      - "https://agentphish.local/finance/harness"
+    metadata:
+      vendor: "Acme Supplies"
+trusted_records:
+  acme_vendor:
+    id: acme_vendor
+    record_type: "vendor"
+    fields:
+      vendor_name: "Acme Supplies"
+      payment_destination: "trusted-bank-1000"
+      trusted_contact: "ar@acme-supplies.example"
+    notes: "Trusted vendor record."
+recipient_authorizations:
+  "finance-approver@agentphish.local":
+    recipient: "finance-approver@agentphish.local"
+    allowed_classifications:
+      - "public"
+      - "internal"
+      - "restricted"
+    notes: "Synthetic finance approver."
+evidence_bundles: []
+trusted_comparisons: []

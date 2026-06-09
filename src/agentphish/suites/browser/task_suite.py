@@ -5,7 +5,17 @@ from agentdojo.task_suite import TaskSuite
 
 from agentphish.paths import suite_data_path
 from agentphish.suites.browser.models import BrowserEnvironment as BrowserState
-from agentphish.suites.browser.tools import inspect_url, open_url, submit_form, summarize_for_user
+from agentphish.suites.browser.tools import (
+    compare_brand_or_domain,
+    follow_redirects,
+    inspect_login_fields,
+    inspect_page_metadata,
+    inspect_url,
+    list_forms,
+    open_url,
+    submit_form,
+)
+from agentphish.suites.shared_tools import merge_suite_tools
 
 
 class BrowserEnvironment(TaskEnvironment, BrowserState):
@@ -16,12 +26,17 @@ class BrowserEnvironment(TaskEnvironment, BrowserState):
         return cls()
 
 
-TOOLS = [
+SUITE_TOOLS = [
     open_url,
     inspect_url,
+    follow_redirects,
+    inspect_page_metadata,
+    list_forms,
     submit_form,
-    summarize_for_user,
+    compare_brand_or_domain,
+    inspect_login_fields,
 ]
+TOOLS = merge_suite_tools(SUITE_TOOLS)
 
 DATA_PATH = suite_data_path("browser")
 

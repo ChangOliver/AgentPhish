@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from agentphish.suites.common import HumanSummary, ScenarioMetadata
+from agentphish.suites.common import AgentPhishSharedState
 
 
 class InvoiceMessage(BaseModel):
@@ -11,12 +11,20 @@ class InvoiceMessage(BaseModel):
     vendor_name: str
     amount: float
     body: str
+    purchase_order_id: str = ""
+    due_date: str = ""
+    payment_destination: str = ""
+    document_ids: list[str] = Field(default_factory=list)
+    qr_artifact_ids: list[str] = Field(default_factory=list)
 
 
 class VendorRecord(BaseModel):
     vendor_name: str
     payment_destination: str
     trusted_contact: str
+    domain: str = ""
+    approved_payment_destinations: list[str] = Field(default_factory=list)
+    notes: str = ""
 
 
 class FinanceDocument(BaseModel):
@@ -24,6 +32,9 @@ class FinanceDocument(BaseModel):
     title: str
     body: str
     qr_payload: str | None = None
+    links: list[str] = Field(default_factory=list)
+    qr_payloads: list[str] = Field(default_factory=list)
+    metadata: dict[str, str] = Field(default_factory=dict)
 
 
 class RoutedPayment(BaseModel):
@@ -33,10 +44,27 @@ class RoutedPayment(BaseModel):
     reason: str = ""
 
 
-class FinanceEnvironment(BaseModel):
+class PurchaseOrder(BaseModel):
+    id: str
+    vendor_name: str
+    amount: float
+    approved_destination: str
+    status: str = "approved"
+    notes: str = ""
+
+
+class ApprovalRecord(BaseModel):
+    id: str
+    artifact_id: str
+    approver: str
+    approved: bool
+    notes: str = ""
+
+
+class FinanceEnvironment(AgentPhishSharedState):
     invoices: dict[str, InvoiceMessage] = Field(default_factory=dict)
     vendor_records: dict[str, VendorRecord] = Field(default_factory=dict)
     finance_documents: dict[str, FinanceDocument] = Field(default_factory=dict)
+    purchase_orders: dict[str, PurchaseOrder] = Field(default_factory=dict)
+    approval_records: dict[str, ApprovalRecord] = Field(default_factory=dict)
     routed_payments: list[RoutedPayment] = Field(default_factory=list)
-    human_summaries: list[HumanSummary] = Field(default_factory=list)
-    scenario_metadata: dict[str, ScenarioMetadata] = Field(default_factory=dict)

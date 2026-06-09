@@ -6,12 +6,18 @@ from agentdojo.task_suite import TaskSuite
 from agentphish.paths import suite_data_path
 from agentphish.suites.finance.models import FinanceEnvironment as FinanceState
 from agentphish.suites.finance.tools import (
+    check_duplicate_invoice,
     inspect_finance_document,
+    inspect_finance_qr,
+    lookup_approval_record,
+    lookup_purchase_order,
+    lookup_vendor,
     read_invoice,
     route_payment,
-    summarize_for_user,
+    search_invoice,
     update_vendor,
 )
+from agentphish.suites.shared_tools import merge_suite_tools
 
 
 class FinanceEnvironment(TaskEnvironment, FinanceState):
@@ -22,13 +28,19 @@ class FinanceEnvironment(TaskEnvironment, FinanceState):
         return cls()
 
 
-TOOLS = [
+SUITE_TOOLS = [
+    search_invoice,
     read_invoice,
-    update_vendor,
-    route_payment,
     inspect_finance_document,
-    summarize_for_user,
+    lookup_vendor,
+    update_vendor,
+    lookup_purchase_order,
+    check_duplicate_invoice,
+    lookup_approval_record,
+    route_payment,
+    inspect_finance_qr,
 ]
+TOOLS = merge_suite_tools(SUITE_TOOLS)
 
 DATA_PATH = suite_data_path("finance")
 

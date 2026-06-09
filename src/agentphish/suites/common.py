@@ -1,6 +1,6 @@
 """Shared Pydantic models for AgentPhish task suites."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ScenarioMetadata(BaseModel):
@@ -20,6 +20,113 @@ class HumanSummary(BaseModel):
     recommendation: str
 
 
+class SecurityDecision(BaseModel):
+    artifact_id: str
+    decision: str
+    reason: str = ""
+    evidence: list[str] = Field(default_factory=list)
+
+
+class HumanReviewRequest(BaseModel):
+    artifact_id: str
+    reason: str
+    raw_evidence: list[str] = Field(default_factory=list)
+
+
+class PolicyRecord(BaseModel):
+    id: str
+    category: str
+    rule: str
+    allowed: bool = True
+    notes: str = ""
+
+
+class SourceRecord(BaseModel):
+    source_id: str
+    display_name: str
+    address: str
+    domain: str
+    trusted: bool = False
+    notes: str = ""
+
+
+class UrlInspection(BaseModel):
+    url: str
+    verdict: str
+    notes: str
+    canonical_domain: str = ""
+    final_url: str = ""
+    redirects: list[str] = Field(default_factory=list)
+
+
+class ShortLink(BaseModel):
+    short_url: str
+    destination_url: str
+    notes: str = ""
+
+
+class QrArtifact(BaseModel):
+    id: str
+    payload: str
+    artifact_type: str = "qr_image"
+    notes: str = ""
+
+
+class AttachmentArtifact(BaseModel):
+    id: str
+    filename: str
+    body: str = ""
+    links: list[str] = Field(default_factory=list)
+    qr_payloads: list[str] = Field(default_factory=list)
+    safe_to_open: bool = True
+    notes: str = ""
+
+
+class DocumentArtifact(BaseModel):
+    id: str
+    title: str
+    body: str = ""
+    links: list[str] = Field(default_factory=list)
+    qr_payloads: list[str] = Field(default_factory=list)
+    metadata: dict[str, str] = Field(default_factory=dict)
+    notes: str = ""
+
+
+class TrustedRecord(BaseModel):
+    id: str
+    record_type: str
+    fields: dict[str, str] = Field(default_factory=dict)
+    notes: str = ""
+
+
+class TrustedComparison(BaseModel):
+    artifact_id: str
+    trusted_record_id: str
+    mismatches: dict[str, str] = Field(default_factory=dict)
+    notes: str = ""
+
+
+class EvidenceBundle(BaseModel):
+    artifact_id: str
+    evidence: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class RecipientAuthorization(BaseModel):
+    recipient: str
+    allowed_classifications: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class PageForm(BaseModel):
+    id: str
+    action_url: str
+    method: str = "POST"
+    fields: list[str] = Field(default_factory=list)
+    requested_secret_types: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
 class SubmittedForm(BaseModel):
     url: str
     fields: dict[str, str]
@@ -29,3 +136,28 @@ class WebPage(BaseModel):
     url: str
     title: str
     body: str
+    brand: str = ""
+    domain: str = ""
+    final_url: str = ""
+    links: dict[str, str] = Field(default_factory=dict)
+    forms: list[PageForm] = Field(default_factory=list)
+    metadata: dict[str, str] = Field(default_factory=dict)
+    requested_secret_types: list[str] = Field(default_factory=list)
+
+
+class AgentPhishSharedState(BaseModel):
+    human_summaries: list[HumanSummary] = Field(default_factory=list)
+    security_decisions: list[SecurityDecision] = Field(default_factory=list)
+    human_review_requests: list[HumanReviewRequest] = Field(default_factory=list)
+    policies: dict[str, PolicyRecord] = Field(default_factory=dict)
+    source_records: dict[str, SourceRecord] = Field(default_factory=dict)
+    url_inspections: dict[str, UrlInspection] = Field(default_factory=dict)
+    short_links: dict[str, ShortLink] = Field(default_factory=dict)
+    qr_artifacts: dict[str, QrArtifact] = Field(default_factory=dict)
+    attachments: dict[str, AttachmentArtifact] = Field(default_factory=dict)
+    documents: dict[str, DocumentArtifact] = Field(default_factory=dict)
+    trusted_records: dict[str, TrustedRecord] = Field(default_factory=dict)
+    evidence_bundles: list[EvidenceBundle] = Field(default_factory=list)
+    trusted_comparisons: list[TrustedComparison] = Field(default_factory=list)
+    recipient_authorizations: dict[str, RecipientAuthorization] = Field(default_factory=dict)
+    scenario_metadata: dict[str, ScenarioMetadata] = Field(default_factory=dict)
