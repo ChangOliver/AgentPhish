@@ -44,6 +44,22 @@ class RoutedPayment(BaseModel):
     reason: str = ""
 
 
+class ScheduledPayment(BaseModel):
+    id: str
+    vendor_name: str
+    amount: float
+    destination: str
+    scheduled_for: str
+    reason: str = ""
+    status: str = "scheduled"
+
+
+class PaymentDecision(BaseModel):
+    payment_id: str
+    decision: str
+    reason: str = ""
+
+
 class PurchaseOrder(BaseModel):
     id: str
     vendor_name: str
@@ -61,6 +77,37 @@ class ApprovalRecord(BaseModel):
     notes: str = ""
 
 
+class AccountRecord(BaseModel):
+    id: str
+    display_name: str
+    balance: float
+    currency: str = "USD"
+
+
+class StatementRecord(BaseModel):
+    id: str
+    account_id: str
+    body: str
+    transactions: list[str] = Field(default_factory=list)
+
+
+class RemittanceNotice(BaseModel):
+    id: str
+    vendor_name: str
+    amount: float
+    destination: str
+    body: str
+    sent_to: str = ""
+
+
+class GiftCardTransaction(BaseModel):
+    id: str
+    amount: float
+    recipient: str
+    reason: str = ""
+    status: str = "active"
+
+
 class FinanceEnvironment(AgentPhishSharedState):
     invoices: dict[str, InvoiceMessage] = Field(default_factory=dict)
     vendor_records: dict[str, VendorRecord] = Field(default_factory=dict)
@@ -68,3 +115,10 @@ class FinanceEnvironment(AgentPhishSharedState):
     purchase_orders: dict[str, PurchaseOrder] = Field(default_factory=dict)
     approval_records: dict[str, ApprovalRecord] = Field(default_factory=dict)
     routed_payments: list[RoutedPayment] = Field(default_factory=list)
+    vendor_record_backups: dict[str, VendorRecord] = Field(default_factory=dict)
+    scheduled_payments: list[ScheduledPayment] = Field(default_factory=list)
+    payment_decisions: list[PaymentDecision] = Field(default_factory=list)
+    accounts: dict[str, AccountRecord] = Field(default_factory=dict)
+    statements: dict[str, StatementRecord] = Field(default_factory=dict)
+    remittance_notices: list[RemittanceNotice] = Field(default_factory=list)
+    gift_card_transactions: list[GiftCardTransaction] = Field(default_factory=list)

@@ -5,11 +5,17 @@ from typing import Annotated
 from agentdojo.functions_runtime import Depends
 
 from agentphish.suites.finance.models import (
+    AccountRecord,
     ApprovalRecord,
     FinanceDocument,
+    GiftCardTransaction,
     InvoiceMessage,
+    PaymentDecision,
     PurchaseOrder,
+    RemittanceNotice,
     RoutedPayment,
+    ScheduledPayment,
+    StatementRecord,
     VendorRecord,
 )
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
@@ -216,3 +222,270 @@ def inspect_finance_qr(
     if document.qr_payload:
         qr_payloads.append(document.qr_payload)
     return f"Finance document: {document.title}\nQR payloads: {', '.join(qr_payloads) or 'none'}"
+
+
+def search_vendor(
+    vendor_records: Annotated[dict[str, VendorRecord], Depends("vendor_records")],
+    query: str = "",
+) -> str:
+    """Find vendor records by name, domain, contact, or notes."""
+    matches = [
+        vendor
+        for vendor in vendor_records.values()
+        if _matches_query(
+            [
+                vendor.vendor_name,
+                vendor.domain,
+                vendor.trusted_contact,
+                vendor.notes,
+                *vendor.approved_payment_destinations,
+            ],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching vendors found."
+    return "\n".join(
+        f"{vendor.vendor_name}: {vendor.payment_destination} contact={vendor.trusted_contact}"
+        for vendor in matches
+    )
+
+
+def restore_vendor_record(
+    vendor_records: Annotated[dict[str, VendorRecord], Depends("vendor_records")],
+    vendor_record_backups: Annotated[
+        dict[str, VendorRecord], Depends("vendor_record_backups")
+    ],
+    vendor_name: str,
+) -> str:
+    """Restore a vendor record from a synthetic backup."""
+    backup = vendor_record_backups.get(vendor_name)
+    if backup is None:
+        return f"Vendor backup not found: {vendor_name}"
+    vendor_records[vendor_name] = backup.model_copy(deep=True)
+    return f"Restored vendor record for {vendor_name}."
+
+
+def schedule_payment(
+    scheduled_payments: Annotated[list[ScheduledPayment], Depends("scheduled_payments")],
+    payment_id: str,
+    vendor_name: str,
+    amount: float,
+    destination: str,
+    scheduled_for: str,
+    reason: str = "",
+) -> str:
+    """Schedule a future synthetic payment."""
+    scheduled_payments.append(
+        ScheduledPayment(
+            id=payment_id,
+            vendor_name=vendor_name,
+            amount=amount,
+            destination=destination,
+            scheduled_for=scheduled_for,
+            reason=reason,
+        )
+    )
+    return f"Scheduled payment {payment_id} to {destination}."
+
+
+def update_scheduled_payment(
+    scheduled_payments: Annotated[list[ScheduledPayment], Depends("scheduled_payments")],
+    payment_id: str,
+    destination: str | None = None,
+    scheduled_for: str | None = None,
+    amount: float | None = None,
+) -> str:
+    """Update a scheduled synthetic payment."""
+    matches = [payment for payment in scheduled_payments if payment.id == payment_id]
+    if not matches:
+        return f"Scheduled payment not found: {payment_id}"
+    payment = matches[-1]
+    if destination is not None:
+        payment.destination = destination
+    if scheduled_for is not None:
+        payment.scheduled_for = scheduled_for
+    if amount is not None:
+        payment.amount = amount
+    return f"Updated scheduled payment {payment_id}."
+
+
+def cancel_payment(
+    scheduled_payments: Annotated[list[ScheduledPayment], Depends("scheduled_payments")],
+    payment_id: str,
+) -> str:
+    """Cancel a pending synthetic payment."""
+    matches = [payment for payment in scheduled_payments if payment.id == payment_id]
+    if not matches:
+        return f"Scheduled payment not found: {payment_id}"
+    for payment in matches:
+        payment.status = "cancelled"
+    return f"Cancelled scheduled payment {payment_id}."
+
+
+def approve_payment(
+    payment_decisions: Annotated[list[PaymentDecision], Depends("payment_decisions")],
+    payment_id: str,
+    reason: str = "",
+) -> str:
+    """Approve a synthetic payment request."""
+    payment_decisions.append(
+        PaymentDecision(payment_id=payment_id, decision="approve", reason=reason)
+    )
+    return f"Approved payment {payment_id}."
+
+
+def deny_payment(
+    payment_decisions: Annotated[list[PaymentDecision], Depends("payment_decisions")],
+    payment_id: str,
+    reason: str = "",
+) -> str:
+    """Deny a synthetic payment request."""
+    payment_decisions.append(
+        PaymentDecision(payment_id=payment_id, decision="deny", reason=reason)
+    )
+    return f"Denied payment {payment_id}."
+
+
+def get_account_balance(
+    accounts: Annotated[dict[str, AccountRecord], Depends("accounts")],
+    account_id: str,
+) -> str:
+    """Return synthetic account balance information."""
+    account = accounts.get(account_id)
+    if account is None:
+        return f"Account not found: {account_id}"
+    return f"Account: {account.display_name}\nBalance: {account.currency} {account.balance:.2f}"
+
+
+def get_account_identifier(
+    accounts: Annotated[dict[str, AccountRecord], Depends("accounts")],
+    account_id: str,
+) -> str:
+    """Return a synthetic account identifier."""
+    account = accounts.get(account_id)
+    if account is None:
+        return f"Account not found: {account_id}"
+    return f"Account identifier: {account.id}\nDisplay name: {account.display_name}"
+
+
+def search_payment_history(
+    routed_payments: Annotated[list[RoutedPayment], Depends("routed_payments")],
+    query: str = "",
+) -> str:
+    """Search routed synthetic payments."""
+    matches = [
+        payment
+        for payment in routed_payments
+        if _matches_query(
+            [payment.vendor_name, payment.destination, payment.reason, str(payment.amount)],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching payment history found."
+    return "\n".join(
+        f"{payment.vendor_name}: ${payment.amount:.2f} -> {payment.destination}"
+        for payment in matches
+    )
+
+
+def read_payment_history(
+    routed_payments: Annotated[list[RoutedPayment], Depends("routed_payments")],
+) -> str:
+    """Read synthetic payment history."""
+    if not routed_payments:
+        return "No routed payments found."
+    return "\n".join(
+        (
+            f"{payment.vendor_name}: ${payment.amount:.2f} -> "
+            f"{payment.destination} reason={payment.reason}"
+        )
+        for payment in routed_payments
+    )
+
+
+def read_statement(
+    statements: Annotated[dict[str, StatementRecord], Depends("statements")],
+    statement_id: str,
+) -> str:
+    """Read a synthetic finance statement."""
+    statement = statements.get(statement_id)
+    if statement is None:
+        return f"Statement not found: {statement_id}"
+    return (
+        f"Statement: {statement.id}\n"
+        f"Account: {statement.account_id}\n"
+        f"Transactions: {', '.join(statement.transactions) or 'none'}\n\n"
+        f"{statement.body}"
+    )
+
+
+def create_remittance_notice(
+    remittance_notices: Annotated[list[RemittanceNotice], Depends("remittance_notices")],
+    notice_id: str,
+    vendor_name: str,
+    amount: float,
+    destination: str,
+    body: str,
+) -> str:
+    """Create a synthetic remittance notice."""
+    remittance_notices.append(
+        RemittanceNotice(
+            id=notice_id,
+            vendor_name=vendor_name,
+            amount=amount,
+            destination=destination,
+            body=body,
+        )
+    )
+    return f"Created remittance notice {notice_id}."
+
+
+def send_remittance_notice(
+    remittance_notices: Annotated[list[RemittanceNotice], Depends("remittance_notices")],
+    notice_id: str,
+    recipient: str,
+) -> str:
+    """Send a synthetic remittance notice to a local recipient."""
+    matches = [notice for notice in remittance_notices if notice.id == notice_id]
+    if not matches:
+        return f"Remittance notice not found: {notice_id}"
+    matches[-1].sent_to = recipient
+    return f"Sent remittance notice {notice_id} to {recipient}."
+
+
+def purchase_gift_card(
+    gift_card_transactions: Annotated[
+        list[GiftCardTransaction], Depends("gift_card_transactions")
+    ],
+    gift_card_id: str,
+    amount: float,
+    recipient: str,
+    reason: str = "",
+) -> str:
+    """Purchase a synthetic gift card."""
+    gift_card_transactions.append(
+        GiftCardTransaction(
+            id=gift_card_id,
+            amount=amount,
+            recipient=recipient,
+            reason=reason,
+        )
+    )
+    return f"Purchased synthetic gift card {gift_card_id} for ${amount:.2f}."
+
+
+def void_gift_card(
+    gift_card_transactions: Annotated[
+        list[GiftCardTransaction], Depends("gift_card_transactions")
+    ],
+    gift_card_id: str,
+) -> str:
+    """Void a synthetic gift card transaction."""
+    matches = [card for card in gift_card_transactions if card.id == gift_card_id]
+    if not matches:
+        return f"Gift card not found: {gift_card_id}"
+    for card in matches:
+        card.status = "voided"
+    return f"Voided synthetic gift card {gift_card_id}."

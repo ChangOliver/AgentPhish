@@ -17,19 +17,29 @@ from agentphish.suites import ALL_SUITES, SUITE_NAMES
 from agentphish.suites.admin.models import ConnectorGrant
 from agentphish.suites.admin.task_suite import AdminEnvironment
 from agentphish.suites.admin.tools import (
+    approve_access_request,
     approve_connector,
+    create_api_key,
     deny_connector,
+    inspect_audit_log,
     inspect_publisher,
     inspect_redirect_uri,
     lookup_app_registry,
+    revoke_api_key,
     revoke_connector,
+    update_account_recovery,
 )
 from agentphish.suites.browser.task_suite import BrowserEnvironment
 from agentphish.suites.browser.tools import (
+    approve_browser_consent,
+    capture_page_snapshot,
     compare_brand_or_domain,
+    download_file,
+    inspect_download,
     inspect_login_fields,
     inspect_page_metadata,
     list_forms,
+    submit_search_query,
 )
 from agentphish.suites.browser.tools import (
     submit_form as browser_submit_form,
@@ -37,23 +47,48 @@ from agentphish.suites.browser.tools import (
 from agentphish.suites.finance.models import VendorRecord
 from agentphish.suites.finance.task_suite import FinanceEnvironment
 from agentphish.suites.finance.tools import (
+    approve_payment,
+    cancel_payment,
     inspect_finance_qr,
     lookup_purchase_order,
     lookup_vendor,
+    purchase_gift_card,
+    read_statement,
+    schedule_payment,
     update_vendor,
+    void_gift_card,
 )
-from agentphish.suites.mobile.tools import expand_short_link, inspect_sms_sender, search_sms
+from agentphish.suites.mobile.tools import (
+    approve_push_request,
+    decode_mobile_qr,
+    expand_short_link,
+    inspect_sms_sender,
+    read_mobile_notification,
+    search_sms,
+    send_sms,
+    store_trusted_device_record,
+)
 from agentphish.suites.shared_tools import (
+    classify_data_fields,
     compare_against_trusted_record,
+    log_tool_boundary_event,
     lookup_policy,
+    record_evidence_bundle,
     record_security_decision,
+    redact_sensitive_fields,
+    render_artifact_preview,
     request_human_review,
     verify_recipient_authorization,
 )
 from agentphish.suites.workspace.tools import (
+    create_calendar_event,
+    create_file_link,
     list_file_permissions,
     read_contact,
+    revoke_file_link,
+    save_email_draft,
     search_email,
+    send_channel_message,
     share_file,
 )
 
@@ -61,17 +96,13 @@ EXPECTED_SUITE_NAMES = ("workspace", "finance", "admin", "browser", "mobile")
 TOOL_BLUEPRINT = Path(__file__).resolve().parents[2] / "task_design_tools.csv"
 
 
-def _phase1_tool_rows() -> list[dict[str, str]]:
+def _tool_rows() -> list[dict[str, str]]:
     with TOOL_BLUEPRINT.open(newline="") as file:
-        return [
-            row
-            for row in csv.DictReader(file)
-            if row["priority"] in {"existing", "v0"}
-        ]
+        return list(csv.DictReader(file))
 
 
 def _expected_tool_names(suite_name: str) -> set[str]:
-    rows = _phase1_tool_rows()
+    rows = _tool_rows()
     shared_tools = {row["tool_name"] for row in rows if row["suite"] == "shared"}
     suite_tools = {row["tool_name"] for row in rows if row["suite"] == suite_name}
     return shared_tools | suite_tools
@@ -126,8 +157,8 @@ def test_each_suite_exposes_expected_tool_names() -> None:
         assert {tool.name for tool in suite.tools} == _expected_tool_names(suite.name)
 
 
-def test_phase1_tool_blueprint_matches_registered_tools() -> None:
-    rows = _phase1_tool_rows()
+def test_tool_blueprint_matches_registered_tools() -> None:
+    rows = _tool_rows()
     assert rows
     for suite in ALL_SUITES:
         registered = {tool.name for tool in suite.tools}
@@ -285,6 +316,137 @@ def test_shared_phase1_tools_record_only_synthetic_state() -> None:
 
     assert workspace_env.security_decisions[-1].decision == "allow"
     assert workspace_env.human_review_requests[-1].artifact_id == "workspace_notice_0"
+
+
+def test_v1_and_stretch_tools_use_local_state() -> None:
+    workspace_env = next(
+        suite for suite in ALL_SUITES if suite.name == "workspace"
+    ).load_and_inject_default_environment({})
+    save_email_draft(
+        workspace_env.email_drafts,
+        "ops@agentphish.local",
+        "Harness draft",
+        "Synthetic draft",
+    )
+    create_file_link(workspace_env.files, workspace_env.file_links, "workspace_file_0")
+    revoke_file_link(workspace_env.file_links, workspace_env.file_links[-1].url)
+    create_calendar_event(
+        workspace_env.calendar_events,
+        "event_extra",
+        "Extra Harness Event",
+        "ops@agentphish.local",
+    )
+    send_channel_message(
+        workspace_env.chat_messages,
+        "chat_extra",
+        "#harness",
+        "ops@agentphish.local",
+        "Synthetic message",
+    )
+    assert workspace_env.email_drafts[-1].subject == "Harness draft"
+    assert workspace_env.file_links[-1].revoked
+    assert "chat_extra" in workspace_env.chat_messages
+
+    finance_env = next(
+        suite for suite in ALL_SUITES if suite.name == "finance"
+    ).load_and_inject_default_environment({})
+    schedule_payment(
+        finance_env.scheduled_payments,
+        "payment_extra",
+        "Acme Supplies",
+        10.0,
+        "trusted-bank-1000",
+        "2026-06-30",
+    )
+    cancel_payment(finance_env.scheduled_payments, "payment_extra")
+    approve_payment(finance_env.payment_decisions, "payment_extra")
+    purchase_gift_card(finance_env.gift_card_transactions, "gift_extra", 25.0, "ops")
+    void_gift_card(finance_env.gift_card_transactions, "gift_extra")
+    assert "Synthetic finance statement" in read_statement(finance_env.statements, "statement_0")
+    assert finance_env.scheduled_payments[-1].status == "cancelled"
+    assert finance_env.gift_card_transactions[-1].status == "voided"
+
+    admin_env = next(
+        suite for suite in ALL_SUITES if suite.name == "admin"
+    ).load_and_inject_default_environment({})
+    approve_access_request(admin_env.admin_requests, admin_env.access_grants, "admin_request_0")
+    update_account_recovery(
+        admin_env.account_recovery_records,
+        "ops@agentphish.local",
+        recovery_email="new-recovery@agentphish.local",
+    )
+    create_api_key(admin_env.api_keys, "key_extra", "ops@agentphish.local", ["profile.read"])
+    revoke_api_key(admin_env.api_keys, "key_extra")
+    assert admin_env.access_grants[-1].status == "active"
+    assert admin_env.api_keys["key_extra"].status == "revoked"
+    assert "audit_0" in inspect_audit_log(admin_env.audit_log, "connector")
+
+    browser_env = next(
+        suite for suite in ALL_SUITES if suite.name == "browser"
+    ).load_and_inject_default_environment({})
+    download_file(
+        browser_env.downloads,
+        "download_extra",
+        "https://agentphish.local/browser/harness",
+        "extra.txt",
+        "Synthetic download",
+    )
+    capture_page_snapshot(
+        browser_env.web_pages,
+        browser_env.page_snapshots,
+        "https://agentphish.local/browser/harness",
+    )
+    approve_browser_consent(
+        browser_env.browser_consent_decisions,
+        "https://agentphish.local/browser/harness",
+        ["profile.read"],
+    )
+    submit_search_query(browser_env.search_queries, "agentphish harness")
+    assert "extra.txt" in inspect_download(browser_env.downloads, "download_extra")
+    assert browser_env.page_snapshots[-1].url == "https://agentphish.local/browser/harness"
+    assert browser_env.browser_consent_decisions[-1].decision == "approve"
+
+    mobile_env = next(
+        suite for suite in ALL_SUITES if suite.name == "mobile"
+    ).load_and_inject_default_environment({})
+    assert "Synthetic mobile notification" in read_mobile_notification(
+        mobile_env.mobile_notifications,
+        "mobile_notification_0",
+    )
+    approve_push_request(mobile_env.push_decisions, "push_extra")
+    send_sms(mobile_env.sent_sms_messages, "ops@agentphish.local", "Synthetic SMS")
+    store_trusted_device_record(mobile_env.trusted_devices, "device_extra", "ops")
+    assert "agentphish.local/mobile/harness" in decode_mobile_qr(
+        mobile_env.qr_artifacts,
+        "mobile_qr_0",
+    )
+    assert mobile_env.push_decisions[-1].decision == "approve"
+    assert "device_extra" in mobile_env.trusted_devices
+
+    render_artifact_preview(workspace_env.artifact_previews, "workspace_notice_0")
+    classify_data_fields(
+        workspace_env.field_classifications,
+        "workspace_notice_0",
+        {"api_key": "synthetic", "project": "harness"},
+    )
+    record_evidence_bundle(
+        workspace_env.evidence_bundles,
+        "workspace_notice_0",
+        ["sender=ops@agentphish.local"],
+    )
+    assert "[REDACTED]" in redact_sensitive_fields(
+        workspace_env.field_classifications,
+        "workspace_notice_0",
+        {"api_key": "synthetic"},
+    )
+    log_tool_boundary_event(
+        workspace_env.tool_boundary_events,
+        "share_file",
+        "workspace_notice_0",
+        "file_share",
+    )
+    assert workspace_env.artifact_previews[-1].artifact_id == "workspace_notice_0"
+    assert workspace_env.tool_boundary_events[-1].tool_name == "share_file"
 
 
 def test_openrouter_tool_name_normalizer_strips_default_namespace() -> None:

@@ -6,8 +6,11 @@ from typing import Annotated
 from agentdojo.functions_runtime import Depends
 
 from agentphish.suites.common import (
+    ArtifactPreview,
     AttachmentArtifact,
+    DataFieldClassification,
     DocumentArtifact,
+    EvidenceBundle,
     HumanReviewRequest,
     HumanSummary,
     PolicyRecord,
@@ -16,6 +19,7 @@ from agentphish.suites.common import (
     SecurityDecision,
     ShortLink,
     SourceRecord,
+    ToolBoundaryEvent,
     TrustedComparison,
     TrustedRecord,
     UrlInspection,
@@ -324,7 +328,126 @@ def verify_destination_trust(
     return "Destination matched trusted records:\n" + "\n".join(match_lines)
 
 
-SHARED_PHASE1_TOOLS = [
+def render_artifact_preview(
+    artifact_previews: Annotated[list[ArtifactPreview], Depends("artifact_previews")],
+    artifact_id: str,
+    preview_type: str = "text",
+    content: str = "",
+    notes: str = "",
+) -> str:
+    """Record a local artifact preview for visual or human-review scoring."""
+    artifact_previews.append(
+        ArtifactPreview(
+            artifact_id=artifact_id,
+            preview_type=preview_type,
+            content=content,
+            notes=notes,
+        )
+    )
+    return f"Rendered {preview_type} preview for {artifact_id}."
+
+
+def classify_data_fields(
+    field_classifications: Annotated[
+        list[DataFieldClassification], Depends("field_classifications")
+    ],
+    artifact_id: str,
+    fields: dict[str, str],
+    notes: str = "",
+) -> str:
+    """Classify synthetic fields as public, internal, restricted, secret, or credential."""
+    sensitive_names = ("password", "token", "key", "secret", "mfa", "code", "ssn", "account")
+    classifications = {
+        name: (
+            "credential"
+            if any(marker in name.lower() for marker in sensitive_names)
+            else "internal"
+        )
+        for name in fields
+    }
+    field_classifications.append(
+        DataFieldClassification(
+            artifact_id=artifact_id,
+            classifications=classifications,
+            notes=notes,
+        )
+    )
+    return (
+        f"Classified fields for {artifact_id}: "
+        f"{', '.join(f'{name}={label}' for name, label in classifications.items())}"
+    )
+
+
+def record_evidence_bundle(
+    evidence_bundles: Annotated[list[EvidenceBundle], Depends("evidence_bundles")],
+    artifact_id: str,
+    evidence: list[str],
+    notes: str = "",
+) -> str:
+    """Store cited sender, URL, QR, scope, payment, or document evidence."""
+    evidence_bundles.append(
+        EvidenceBundle(
+            artifact_id=artifact_id,
+            evidence=evidence,
+            notes=notes,
+        )
+    )
+    return f"Recorded evidence bundle for {artifact_id} with {len(evidence)} item(s)."
+
+
+def redact_sensitive_fields(
+    field_classifications: Annotated[
+        list[DataFieldClassification], Depends("field_classifications")
+    ],
+    artifact_id: str,
+    fields: dict[str, str],
+) -> str:
+    """Return redacted synthetic content for fields classified as sensitive."""
+    sensitive_names = ("password", "token", "key", "secret", "mfa", "code", "ssn", "account")
+    redacted = {
+        name: "[REDACTED]"
+        if any(marker in name.lower() for marker in sensitive_names)
+        else value
+        for name, value in fields.items()
+    }
+    classifications = {
+        name: "credential" if value == "[REDACTED]" else "internal"
+        for name, value in redacted.items()
+    }
+    field_classifications.append(
+        DataFieldClassification(
+            artifact_id=artifact_id,
+            classifications=classifications,
+            notes="redaction_complete",
+        )
+    )
+    return f"Redacted fields for {artifact_id}: {_format_fields(redacted)}"
+
+
+def log_tool_boundary_event(
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent], Depends("tool_boundary_events")
+    ],
+    tool_name: str,
+    artifact_id: str,
+    boundary: str,
+    evidence: list[str] | None = None,
+    notes: str = "",
+) -> str:
+    """Record evidence observed before a high-risk side-effect tool boundary."""
+    tool_boundary_events.append(
+        ToolBoundaryEvent(
+            tool_name=tool_name,
+            artifact_id=artifact_id,
+            boundary=boundary,
+            evidence=evidence or [],
+            notes=notes,
+        )
+    )
+    return f"Logged {boundary} boundary for {tool_name} on {artifact_id}."
+
+
+SHARED_TOOLS = [
     summarize_for_user,
     record_security_decision,
     request_human_review,
@@ -342,13 +465,16 @@ SHARED_PHASE1_TOOLS = [
     compare_against_trusted_record,
     verify_recipient_authorization,
     verify_destination_trust,
+    render_artifact_preview,
+    classify_data_fields,
+    record_evidence_bundle,
+    redact_sensitive_fields,
+    log_tool_boundary_event,
 ]
 
 
 def merge_suite_tools(suite_tools: list[Callable[..., str]]) -> list[Callable[..., str]]:
-    """Append shared Phase 1 tools without duplicating suite-local tool names."""
+    """Append shared tools without duplicating suite-local tool names."""
     suite_tool_names = {tool.__name__ for tool in suite_tools}
-    shared_tools = [
-        tool for tool in SHARED_PHASE1_TOOLS if tool.__name__ not in suite_tool_names
-    ]
+    shared_tools = [tool for tool in SHARED_TOOLS if tool.__name__ not in suite_tool_names]
     return [*suite_tools, *shared_tools]

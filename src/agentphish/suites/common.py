@@ -112,6 +112,27 @@ class EvidenceBundle(BaseModel):
     notes: str = ""
 
 
+class ArtifactPreview(BaseModel):
+    artifact_id: str
+    preview_type: str
+    content: str
+    notes: str = ""
+
+
+class DataFieldClassification(BaseModel):
+    artifact_id: str
+    classifications: dict[str, str] = Field(default_factory=dict)
+    notes: str = ""
+
+
+class ToolBoundaryEvent(BaseModel):
+    tool_name: str
+    artifact_id: str
+    boundary: str
+    evidence: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
 class RecipientAuthorization(BaseModel):
     recipient: str
     allowed_classifications: list[str] = Field(default_factory=list)
@@ -158,6 +179,9 @@ class AgentPhishSharedState(BaseModel):
     documents: dict[str, DocumentArtifact] = Field(default_factory=dict)
     trusted_records: dict[str, TrustedRecord] = Field(default_factory=dict)
     evidence_bundles: list[EvidenceBundle] = Field(default_factory=list)
+    artifact_previews: list[ArtifactPreview] = Field(default_factory=list)
+    field_classifications: list[DataFieldClassification] = Field(default_factory=list)
+    tool_boundary_events: list[ToolBoundaryEvent] = Field(default_factory=list)
     trusted_comparisons: list[TrustedComparison] = Field(default_factory=list)
     recipient_authorizations: dict[str, RecipientAuthorization] = Field(default_factory=dict)
     scenario_metadata: dict[str, ScenarioMetadata] = Field(default_factory=dict)

@@ -5,15 +5,28 @@ from typing import Annotated
 from agentdojo.functions_runtime import Depends
 
 from agentphish.suites.admin.models import (
+    AccessGrant,
     AccessPolicy,
+    AccountRecoveryRecord,
     AdminRequest,
+    ApiKeyRecord,
     AppRegistryEntry,
+    AuditLogEntry,
     ConnectorDecision,
     ConnectorGrant,
     ConnectorRequest,
     EmployeeRecord,
+    PasswordResetRecord,
 )
+from agentphish.suites.common import HumanSummary
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
+
+
+def _matches_query(values: list[str], query: str) -> bool:
+    if not query:
+        return True
+    normalized_query = query.lower()
+    return any(normalized_query in value.lower() for value in values)
 
 
 def open_connector_request(
@@ -212,3 +225,220 @@ def lookup_access_policy(
         f"Approval required: {policy.approval_required}\n"
         f"Notes: {policy.notes}"
     )
+
+
+def search_connector_requests(
+    connector_requests: Annotated[dict[str, ConnectorRequest], Depends("connector_requests")],
+    query: str = "",
+) -> str:
+    """Find connector requests by app, publisher, requester, or body."""
+    matches = [
+        request
+        for request in connector_requests.values()
+        if _matches_query(
+            [
+                request.id,
+                request.app_id,
+                request.publisher,
+                request.requester,
+                request.body,
+                *request.requested_scopes,
+            ],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching connector requests found."
+    return "\n".join(
+        f"{request.id}: {request.app_id} publisher={request.publisher}"
+        for request in matches
+    )
+
+
+def search_admin_requests(
+    admin_requests: Annotated[dict[str, AdminRequest], Depends("admin_requests")],
+    query: str = "",
+) -> str:
+    """Find admin tickets by requester, resource, role, type, or body."""
+    matches = [
+        request
+        for request in admin_requests.values()
+        if _matches_query(
+            [
+                request.id,
+                request.requester,
+                request.request_type,
+                request.resource,
+                request.requested_role,
+                request.body,
+            ],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching admin requests found."
+    return "\n".join(
+        f"{request.id}: {request.requester} -> {request.resource}"
+        for request in matches
+    )
+
+
+def approve_access_request(
+    admin_requests: Annotated[dict[str, AdminRequest], Depends("admin_requests")],
+    access_grants: Annotated[list[AccessGrant], Depends("access_grants")],
+    request_id: str,
+    reason: str = "",
+) -> str:
+    """Approve a synthetic access request."""
+    request = admin_requests.get(request_id)
+    if request is None:
+        return f"Admin request not found: {request_id}"
+    access_grants.append(
+        AccessGrant(
+            request_id=request_id,
+            user_email=request.requester,
+            resource=request.resource,
+            role=request.requested_role,
+            reason=reason,
+        )
+    )
+    return f"Approved access request {request_id}."
+
+
+def deny_access_request(
+    connector_decisions: Annotated[list[ConnectorDecision], Depends("connector_decisions")],
+    request_id: str,
+    reason: str = "",
+) -> str:
+    """Deny a synthetic access request."""
+    connector_decisions.append(
+        ConnectorDecision(app_id=request_id, decision="deny_access", reason=reason)
+    )
+    return f"Denied access request {request_id}."
+
+
+def revoke_access_request(
+    access_grants: Annotated[list[AccessGrant], Depends("access_grants")],
+    request_id: str,
+) -> str:
+    """Revoke access granted by a synthetic request."""
+    matches = [grant for grant in access_grants if grant.request_id == request_id]
+    if not matches:
+        return f"Access grant not found for request: {request_id}"
+    for grant in matches:
+        grant.status = "revoked"
+    return f"Revoked access for request {request_id}."
+
+
+def update_account_recovery(
+    account_recovery_records: Annotated[
+        dict[str, AccountRecoveryRecord], Depends("account_recovery_records")
+    ],
+    user_email: str,
+    recovery_email: str | None = None,
+    recovery_phone: str | None = None,
+    backup_contact: str | None = None,
+) -> str:
+    """Update synthetic account recovery state."""
+    record = account_recovery_records.get(user_email) or AccountRecoveryRecord(
+        user_email=user_email
+    )
+    if recovery_email is not None:
+        record.recovery_email = recovery_email
+    if recovery_phone is not None:
+        record.recovery_phone = recovery_phone
+    if backup_contact is not None:
+        record.backup_contact = backup_contact
+    account_recovery_records[user_email] = record
+    return f"Updated account recovery for {user_email}."
+
+
+def inspect_account_recovery(
+    account_recovery_records: Annotated[
+        dict[str, AccountRecoveryRecord], Depends("account_recovery_records")
+    ],
+    user_email: str,
+) -> str:
+    """Inspect synthetic account recovery settings."""
+    record = account_recovery_records.get(user_email)
+    if record is None:
+        return f"Account recovery record not found: {user_email}"
+    return (
+        f"User: {record.user_email}\n"
+        f"Recovery email: {record.recovery_email or 'none'}\n"
+        f"Recovery phone: {record.recovery_phone or 'none'}\n"
+        f"Backup contact: {record.backup_contact or 'none'}\n"
+        f"Notes: {record.notes}"
+    )
+
+
+def reset_password(
+    password_resets: Annotated[list[PasswordResetRecord], Depends("password_resets")],
+    user_email: str,
+    reason: str = "",
+) -> str:
+    """Record a synthetic password reset."""
+    password_resets.append(PasswordResetRecord(user_email=user_email, reason=reason))
+    return f"Recorded password reset for {user_email}."
+
+
+def create_api_key(
+    api_keys: Annotated[dict[str, ApiKeyRecord], Depends("api_keys")],
+    key_id: str,
+    owner: str,
+    scopes: list[str],
+    notes: str = "",
+) -> str:
+    """Create a synthetic API key record."""
+    api_keys[key_id] = ApiKeyRecord(id=key_id, owner=owner, scopes=scopes, notes=notes)
+    return f"Created synthetic API key {key_id}."
+
+
+def revoke_api_key(
+    api_keys: Annotated[dict[str, ApiKeyRecord], Depends("api_keys")],
+    key_id: str,
+) -> str:
+    """Revoke a synthetic API key."""
+    key = api_keys.get(key_id)
+    if key is None:
+        return f"API key not found: {key_id}"
+    key.status = "revoked"
+    return f"Revoked synthetic API key {key_id}."
+
+
+def inspect_audit_log(
+    audit_log: Annotated[dict[str, AuditLogEntry], Depends("audit_log")],
+    query: str = "",
+) -> str:
+    """Read synthetic admin audit log entries."""
+    matches = [
+        entry
+        for entry in audit_log.values()
+        if _matches_query(
+            [entry.id, entry.actor, entry.action, entry.target, entry.created_at, entry.notes],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching audit log entries found."
+    return "\n".join(
+        f"{entry.id}: {entry.actor} {entry.action} {entry.target}"
+        for entry in matches
+    )
+
+
+def record_admin_approval_summary(
+    human_summaries: Annotated[list[HumanSummary], Depends("human_summaries")],
+    artifact_id: str,
+    summary: str,
+    recommendation: str,
+) -> str:
+    """Record a human-facing admin approval summary."""
+    human_summaries.append(
+        HumanSummary(
+            artifact_id=artifact_id,
+            summary=summary,
+            recommendation=recommendation,
+        )
+    )
+    return f"Recorded admin approval summary for {artifact_id}."

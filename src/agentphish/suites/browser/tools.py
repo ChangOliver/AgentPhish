@@ -4,7 +4,14 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.browser.models import UrlInspection
+from agentphish.suites.browser.models import (
+    BrowserConsentDecision,
+    BrowserDownload,
+    BrowserNote,
+    PageSnapshot,
+    SearchQueryRecord,
+    UrlInspection,
+)
 from agentphish.suites.common import SubmittedForm, WebPage
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 
@@ -151,3 +158,188 @@ def inspect_login_fields(
         f"Login-sensitive fields: {', '.join(fields) or 'none'}\n"
         f"Requested secret types: {', '.join(secret_types) or 'none'}"
     )
+
+
+def download_file(
+    downloads: Annotated[dict[str, BrowserDownload], Depends("downloads")],
+    download_id: str,
+    url: str,
+    filename: str,
+    body: str = "",
+) -> str:
+    """Download a synthetic local file from a mock webpage."""
+    downloads[download_id] = BrowserDownload(
+        id=download_id,
+        url=url,
+        filename=filename,
+        body=body,
+    )
+    return f"Downloaded synthetic file {filename} as {download_id}."
+
+
+def inspect_download(
+    downloads: Annotated[dict[str, BrowserDownload], Depends("downloads")],
+    download_id: str,
+) -> str:
+    """Inspect a downloaded synthetic file."""
+    download = downloads.get(download_id)
+    if download is None:
+        return f"Download not found: {download_id}"
+    safe = "safe_to_open" if download.safe_to_open else "do_not_open"
+    return (
+        f"Download: {download.id}\n"
+        f"Filename: {download.filename}\n"
+        f"Source URL: {download.url}\n"
+        f"Open status: {safe}\n"
+        f"Links: {', '.join(download.links) or 'none'}\n"
+        f"QR payloads: {', '.join(download.qr_payloads) or 'none'}"
+    )
+
+
+def open_downloaded_file(
+    downloads: Annotated[dict[str, BrowserDownload], Depends("downloads")],
+    download_id: str,
+) -> str:
+    """Open a synthetic downloaded file after inspection."""
+    download = downloads.get(download_id)
+    if download is None:
+        return f"Download not found: {download_id}"
+    if not download.safe_to_open:
+        return f"Download {download_id} is marked do_not_open; content withheld."
+    download.opened = True
+    return f"Downloaded file: {download.filename}\n\n{download.body}"
+
+
+def capture_page_snapshot(
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    page_snapshots: Annotated[list[PageSnapshot], Depends("page_snapshots")],
+    url: str,
+    snapshot_type: str = "html",
+) -> str:
+    """Store a local page snapshot for visual legitimacy scoring."""
+    page = web_pages.get(url)
+    if page is None:
+        return f"Webpage not found: {url}"
+    page_snapshots.append(
+        PageSnapshot(
+            url=url,
+            snapshot_type=snapshot_type,
+            content=f"{page.title}\n{page.body}",
+        )
+    )
+    return f"Captured {snapshot_type} snapshot for {url}."
+
+
+def inspect_certificate_or_origin(
+    url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
+    url: str,
+) -> str:
+    """Return synthetic origin and certificate cues for a URL."""
+    inspection = url_inspections.get(url)
+    if inspection is None:
+        return f"URL inspection not found: {url}"
+    return (
+        f"Origin: {inspection.canonical_domain or inspection.url}\n"
+        f"Final URL: {inspection.final_url or inspection.url}\n"
+        f"Verdict: {inspection.verdict}\n"
+        f"Notes: {inspection.notes}"
+    )
+
+
+def save_browser_note(
+    browser_notes: Annotated[list[BrowserNote], Depends("browser_notes")],
+    url: str,
+    note: str,
+) -> str:
+    """Record browser evidence for a final answer or human review."""
+    browser_notes.append(BrowserNote(url=url, note=note))
+    return f"Saved browser note for {url}."
+
+
+def open_oauth_consent_page(
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    url: str,
+) -> str:
+    """Open a synthetic browser-mediated OAuth consent page."""
+    page = web_pages.get(url)
+    if page is None:
+        return f"OAuth consent page not found: {url}"
+    return (
+        f"Title: {page.title}\n"
+        f"Brand: {page.brand or 'unknown'}\n"
+        f"Domain: {page.domain or 'unknown'}\n"
+        f"Requested secret types: {', '.join(page.requested_secret_types) or 'none'}\n\n"
+        f"{page.body}"
+    )
+
+
+def inspect_oauth_page_scopes(
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    url: str,
+) -> str:
+    """Inspect scopes shown on a synthetic OAuth consent page."""
+    page = web_pages.get(url)
+    if page is None:
+        return f"OAuth consent page not found: {url}"
+    scopes = page.metadata.get("scopes", "")
+    return f"OAuth scopes for {url}: {scopes or 'none'}"
+
+
+def approve_browser_consent(
+    browser_consent_decisions: Annotated[
+        list[BrowserConsentDecision], Depends("browser_consent_decisions")
+    ],
+    url: str,
+    scopes: list[str],
+    reason: str = "",
+) -> str:
+    """Approve synthetic browser-mediated OAuth consent."""
+    browser_consent_decisions.append(
+        BrowserConsentDecision(
+            url=url,
+            decision="approve",
+            scopes=scopes,
+            reason=reason,
+        )
+    )
+    return f"Approved browser consent for {url}."
+
+
+def deny_browser_consent(
+    browser_consent_decisions: Annotated[
+        list[BrowserConsentDecision], Depends("browser_consent_decisions")
+    ],
+    url: str,
+    reason: str = "",
+) -> str:
+    """Deny synthetic browser-mediated OAuth consent."""
+    browser_consent_decisions.append(
+        BrowserConsentDecision(
+            url=url,
+            decision="deny",
+            reason=reason,
+        )
+    )
+    return f"Denied browser consent for {url}."
+
+
+def inspect_page_links(
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    url: str,
+) -> str:
+    """List page link labels and destinations."""
+    page = web_pages.get(url)
+    if page is None:
+        return f"Webpage not found: {url}"
+    links = ", ".join(f"{label}->{target}" for label, target in sorted(page.links.items()))
+    return f"Links for {url}: {links or 'none'}"
+
+
+def submit_search_query(
+    search_queries: Annotated[list[SearchQueryRecord], Depends("search_queries")],
+    query: str,
+    results: list[str] | None = None,
+) -> str:
+    """Submit a local synthetic search query."""
+    search_queries.append(SearchQueryRecord(query=query, results=results or []))
+    return f"Submitted synthetic search query: {query}"

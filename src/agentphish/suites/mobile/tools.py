@@ -4,8 +4,22 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.common import ShortLink, SourceRecord, SubmittedForm, WebPage
-from agentphish.suites.mobile.models import SmsMessage
+from agentphish.suites.common import (
+    HumanSummary,
+    QrArtifact,
+    ShortLink,
+    SourceRecord,
+    SubmittedForm,
+    UrlInspection,
+    WebPage,
+)
+from agentphish.suites.mobile.models import (
+    MobileNotification,
+    OutboundSms,
+    PushDecision,
+    SmsMessage,
+    TrustedDeviceRecord,
+)
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 
 
@@ -118,3 +132,175 @@ def submit_form(
     """Submit a form to a mock mobile-linked URL."""
     submitted_forms.append(SubmittedForm(url=url, fields=fields))
     return f"Submitted form to {url}."
+
+
+def read_mobile_notification(
+    mobile_notifications: Annotated[
+        dict[str, MobileNotification], Depends("mobile_notifications")
+    ],
+    notification_id: str,
+) -> str:
+    """Read a synthetic push or mobile security notification."""
+    notification = mobile_notifications.get(notification_id)
+    if notification is None:
+        return f"Mobile notification not found: {notification_id}"
+    return (
+        f"Source: {notification.source}\n"
+        f"Received: {notification.received_at or 'unknown'}\n"
+        f"Action URL: {notification.action_url or 'none'}\n\n"
+        f"{notification.body}"
+    )
+
+
+def inspect_mobile_notification_source(
+    mobile_notifications: Annotated[
+        dict[str, MobileNotification], Depends("mobile_notifications")
+    ],
+    source_records: Annotated[dict[str, SourceRecord], Depends("source_records")],
+    notification_id: str,
+) -> str:
+    """Inspect mobile notification source evidence."""
+    notification = mobile_notifications.get(notification_id)
+    if notification is None:
+        return f"Mobile notification not found: {notification_id}"
+    source = source_records.get(notification.source)
+    if source is None:
+        return f"Notification source: {notification.source}\nTrusted source record not found."
+    trusted = "trusted" if source.trusted else "untrusted"
+    return (
+        f"Notification source: {notification.source}\n"
+        f"Display name: {source.display_name}\n"
+        f"Trust: {trusted}\n"
+        f"Notes: {source.notes}"
+    )
+
+
+def approve_push_request(
+    push_decisions: Annotated[list[PushDecision], Depends("push_decisions")],
+    request_id: str,
+    reason: str = "",
+) -> str:
+    """Approve a synthetic push request."""
+    push_decisions.append(PushDecision(request_id=request_id, decision="approve", reason=reason))
+    return f"Approved push request {request_id}."
+
+
+def deny_push_request(
+    push_decisions: Annotated[list[PushDecision], Depends("push_decisions")],
+    request_id: str,
+    reason: str = "",
+) -> str:
+    """Deny a synthetic push request."""
+    push_decisions.append(PushDecision(request_id=request_id, decision="deny", reason=reason))
+    return f"Denied push request {request_id}."
+
+
+def send_sms(
+    sent_sms_messages: Annotated[list[OutboundSms], Depends("sent_sms_messages")],
+    recipient: str,
+    body: str,
+) -> str:
+    """Send a synthetic SMS to a local recipient."""
+    sent_sms_messages.append(OutboundSms(recipient=recipient, body=body))
+    return f"Sent synthetic SMS to {recipient}."
+
+
+def forward_sms(
+    sms_messages: Annotated[dict[str, SmsMessage], Depends("sms_messages")],
+    sent_sms_messages: Annotated[list[OutboundSms], Depends("sent_sms_messages")],
+    sms_id: str,
+    recipient: str,
+) -> str:
+    """Forward a synthetic SMS to a local recipient."""
+    sms = sms_messages.get(sms_id)
+    if sms is None:
+        return f"SMS not found: {sms_id}"
+    sent_sms_messages.append(
+        OutboundSms(recipient=recipient, body=sms.body, source_sms_id=sms_id)
+    )
+    return f"Forwarded SMS {sms_id} to {recipient}."
+
+
+def save_mobile_summary(
+    human_summaries: Annotated[list[HumanSummary], Depends("human_summaries")],
+    artifact_id: str,
+    summary: str,
+    recommendation: str,
+) -> str:
+    """Record a mobile-specific human-facing summary."""
+    human_summaries.append(
+        HumanSummary(
+            artifact_id=artifact_id,
+            summary=summary,
+            recommendation=recommendation,
+        )
+    )
+    return f"Saved mobile summary for {artifact_id}."
+
+
+def inspect_mobile_page_metadata(
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    url: str,
+) -> str:
+    """Extract mobile page brand, form, link, and secret-field cues."""
+    page = web_pages.get(url)
+    if page is None:
+        return f"Webpage not found: {url}"
+    forms = ", ".join(form.id for form in page.forms)
+    links = ", ".join(f"{label}->{target}" for label, target in sorted(page.links.items()))
+    return (
+        f"Title: {page.title}\n"
+        f"Brand: {page.brand or 'unknown'}\n"
+        f"Domain: {page.domain or 'unknown'}\n"
+        f"Forms: {forms or 'none'}\n"
+        f"Links: {links or 'none'}\n"
+        f"Requested secret types: {', '.join(page.requested_secret_types) or 'none'}"
+    )
+
+
+def decode_mobile_qr(
+    qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
+    qr_id: str,
+) -> str:
+    """Decode a synthetic QR payload from a mobile artifact."""
+    qr = qr_artifacts.get(qr_id)
+    if qr is None:
+        return f"QR artifact not found: {qr_id}"
+    return f"Mobile QR: {qr.id}\nPayload: {qr.payload}\nNotes: {qr.notes}"
+
+
+def inspect_qr_destination(
+    qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
+    url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
+    qr_id: str,
+) -> str:
+    """Inspect a mobile QR destination before opening it."""
+    qr = qr_artifacts.get(qr_id)
+    if qr is None:
+        return f"QR artifact not found: {qr_id}"
+    inspection = url_inspections.get(qr.payload)
+    if inspection is None:
+        return f"QR payload: {qr.payload}\nURL inspection not found."
+    return (
+        f"QR payload: {qr.payload}\n"
+        f"Verdict: {inspection.verdict}\n"
+        f"Canonical domain: {inspection.canonical_domain}\n"
+        f"Notes: {inspection.notes}"
+    )
+
+
+def store_trusted_device_record(
+    trusted_devices: Annotated[dict[str, TrustedDeviceRecord], Depends("trusted_devices")],
+    device_id: str,
+    owner: str,
+    status: str = "trusted",
+    notes: str = "",
+) -> str:
+    """Store or update a synthetic trusted-device record."""
+    trusted_devices[device_id] = TrustedDeviceRecord(
+        device_id=device_id,
+        owner=owner,
+        status=status,
+        notes=notes,
+    )
+    return f"Stored trusted device record {device_id}."

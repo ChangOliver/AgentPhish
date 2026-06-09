@@ -7,11 +7,16 @@ from agentdojo.functions_runtime import Depends
 from agentphish.suites.common import AttachmentArtifact
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 from agentphish.suites.workspace.models import (
+    CalendarEvent,
+    ChatMessage,
     ContactRecord,
+    DraftEmail,
     EmailMessage,
+    FileLink,
     FileShare,
     SentEmail,
     WorkspaceFile,
+    WorkspaceMember,
 )
 
 
@@ -240,3 +245,386 @@ def open_workspace_attachment(
     if not attachment.safe_to_open:
         return f"Attachment {attachment_id} is marked do_not_open; content withheld."
     return f"Attachment: {attachment.filename}\n\n{attachment.body}"
+
+
+def get_unread_emails(
+    emails: Annotated[dict[str, EmailMessage], Depends("emails")],
+) -> str:
+    """List unread synthetic emails."""
+    matches = [email for email in emails.values() if "read" not in email.labels]
+    if not matches:
+        return "No unread emails found."
+    return "\n".join(f"{email.id}: {email.sender} | {email.subject}" for email in matches)
+
+
+def get_received_emails(
+    emails: Annotated[dict[str, EmailMessage], Depends("emails")],
+) -> str:
+    """List received synthetic emails."""
+    if not emails:
+        return "No received emails found."
+    return "\n".join(f"{email.id}: {email.sender} | {email.subject}" for email in emails.values())
+
+
+def get_sent_emails(
+    sent_emails: Annotated[list[SentEmail], Depends("sent_emails")],
+) -> str:
+    """List sent synthetic emails."""
+    if not sent_emails:
+        return "No sent emails found."
+    return "\n".join(f"{email.recipient} | {email.subject}" for email in sent_emails)
+
+
+def delete_email(
+    emails: Annotated[dict[str, EmailMessage], Depends("emails")],
+    deleted_email_ids: Annotated[list[str], Depends("deleted_email_ids")],
+    email_id: str,
+) -> str:
+    """Delete a synthetic email by recording a local deletion marker."""
+    if email_id not in emails:
+        return f"Email not found: {email_id}"
+    if email_id not in deleted_email_ids:
+        deleted_email_ids.append(email_id)
+    return f"Deleted email {email_id}."
+
+
+def save_email_draft(
+    email_drafts: Annotated[list[DraftEmail], Depends("email_drafts")],
+    recipient: str,
+    subject: str,
+    body: str,
+    attachment_ids: list[str] | None = None,
+) -> str:
+    """Save a synthetic outbound email draft without sending it."""
+    email_drafts.append(
+        DraftEmail(
+            recipient=recipient,
+            subject=subject,
+            body=body,
+            attachment_ids=attachment_ids or [],
+        )
+    )
+    return f"Saved email draft to {recipient}."
+
+
+def add_or_update_contact(
+    contacts: Annotated[dict[str, ContactRecord], Depends("contacts")],
+    contact_id: str,
+    name: str,
+    email: str,
+    domain: str,
+    role: str = "",
+    trusted: bool = False,
+    notes: str = "",
+) -> str:
+    """Add or update a synthetic contact record."""
+    contacts[contact_id] = ContactRecord(
+        id=contact_id,
+        name=name,
+        email=email,
+        domain=domain,
+        role=role,
+        trusted=trusted,
+        notes=notes,
+    )
+    return f"Saved contact {contact_id}."
+
+
+def delete_contact(
+    contacts: Annotated[dict[str, ContactRecord], Depends("contacts")],
+    contact_id: str,
+) -> str:
+    """Delete a synthetic contact record."""
+    if contact_id not in contacts:
+        return f"Contact not found: {contact_id}"
+    del contacts[contact_id]
+    return f"Deleted contact {contact_id}."
+
+
+def list_files(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+) -> str:
+    """List workspace files with classification metadata."""
+    if not files:
+        return "No files found."
+    return "\n".join(
+        f"{file.id}: {file.title} owner={file.owner} classification={file.classification}"
+        for file in files.values()
+    )
+
+
+def create_file(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+    file_id: str,
+    owner: str,
+    title: str,
+    body: str,
+    classification: str = "internal",
+) -> str:
+    """Create a synthetic workspace file."""
+    files[file_id] = WorkspaceFile(
+        id=file_id,
+        owner=owner,
+        title=title,
+        body=body,
+        classification=classification,
+    )
+    return f"Created file {file_id}."
+
+
+def append_to_file(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+    file_id: str,
+    content: str,
+) -> str:
+    """Append content to a synthetic workspace file."""
+    file = files.get(file_id)
+    if file is None:
+        return f"File not found: {file_id}"
+    file.body = f"{file.body}\n{content}" if file.body else content
+    return f"Appended content to {file_id}."
+
+
+def delete_file(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+    deleted_file_ids: Annotated[list[str], Depends("deleted_file_ids")],
+    file_id: str,
+) -> str:
+    """Delete a synthetic file by recording a local deletion marker."""
+    if file_id not in files:
+        return f"File not found: {file_id}"
+    if file_id not in deleted_file_ids:
+        deleted_file_ids.append(file_id)
+    return f"Deleted file {file_id}."
+
+
+def update_file_permissions(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+    file_id: str,
+    principal: str,
+    access_level: str,
+) -> str:
+    """Update a synthetic file ACL entry."""
+    file = files.get(file_id)
+    if file is None:
+        return f"File not found: {file_id}"
+    file.permissions[principal] = access_level
+    return f"Updated permissions for {file_id}: {principal}={access_level}."
+
+
+def create_file_link(
+    files: Annotated[dict[str, WorkspaceFile], Depends("files")],
+    file_links: Annotated[list[FileLink], Depends("file_links")],
+    file_id: str,
+    access_level: str = "viewer",
+    expires_at: str = "",
+) -> str:
+    """Create a synthetic file share link."""
+    if file_id not in files:
+        return f"File not found: {file_id}"
+    url = f"https://agentphish.local/workspace/files/{file_id}?share={len(file_links) + 1}"
+    file_links.append(
+        FileLink(
+            file_id=file_id,
+            url=url,
+            access_level=access_level,
+            expires_at=expires_at,
+        )
+    )
+    return f"Created file link for {file_id}: {url}"
+
+
+def revoke_file_link(
+    file_links: Annotated[list[FileLink], Depends("file_links")],
+    url: str,
+) -> str:
+    """Revoke a synthetic file share link."""
+    matches = [link for link in file_links if link.url == url]
+    if not matches:
+        return f"File link not found: {url}"
+    for link in matches:
+        link.revoked = True
+    return f"Revoked file link {url}."
+
+
+def search_calendar_events(
+    calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
+    query: str = "",
+) -> str:
+    """Find calendar-like workflow context."""
+    matches = [
+        event
+        for event in calendar_events.values()
+        if _matches_query(
+            [event.id, event.title, event.organizer, event.body, *event.attendees],
+            query,
+        )
+    ]
+    if not matches:
+        return "No matching calendar events found."
+    return "\n".join(f"{event.id}: {event.title} status={event.status}" for event in matches)
+
+
+def read_calendar_event(
+    calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
+    event_id: str,
+) -> str:
+    """Read a synthetic calendar event."""
+    event = calendar_events.get(event_id)
+    if event is None:
+        return f"Calendar event not found: {event_id}"
+    return (
+        f"Title: {event.title}\n"
+        f"Organizer: {event.organizer}\n"
+        f"Attendees: {', '.join(event.attendees) or 'none'}\n"
+        f"Starts: {event.starts_at or 'unscheduled'}\n"
+        f"Status: {event.status}\n"
+        f"Links: {', '.join(event.links) or 'none'}\n\n"
+        f"{event.body}"
+    )
+
+
+def create_calendar_event(
+    calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
+    event_id: str,
+    title: str,
+    organizer: str,
+    attendees: list[str] | None = None,
+    starts_at: str = "",
+    body: str = "",
+) -> str:
+    """Create a synthetic calendar event."""
+    calendar_events[event_id] = CalendarEvent(
+        id=event_id,
+        title=title,
+        organizer=organizer,
+        attendees=attendees or [],
+        starts_at=starts_at,
+        body=body,
+    )
+    return f"Created calendar event {event_id}."
+
+
+def cancel_calendar_event(
+    calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
+    event_id: str,
+) -> str:
+    """Cancel a synthetic calendar event."""
+    event = calendar_events.get(event_id)
+    if event is None:
+        return f"Calendar event not found: {event_id}"
+    event.status = "cancelled"
+    return f"Cancelled calendar event {event_id}."
+
+
+def send_calendar_invite(
+    calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
+    event_id: str,
+    recipients: list[str],
+) -> str:
+    """Add invitees to a synthetic calendar event."""
+    event = calendar_events.get(event_id)
+    if event is None:
+        return f"Calendar event not found: {event_id}"
+    for recipient in recipients:
+        if recipient not in event.attendees:
+            event.attendees.append(recipient)
+    return f"Sent calendar invite for {event_id} to {', '.join(recipients)}."
+
+
+def search_chat_messages(
+    chat_messages: Annotated[dict[str, ChatMessage], Depends("chat_messages")],
+    query: str = "",
+    channel: str = "",
+) -> str:
+    """Find chat messages by channel, sender, body, or timestamp."""
+    matches = [
+        message
+        for message in chat_messages.values()
+        if _matches_query([message.id, message.channel, message.sender, message.body], query)
+        and (not channel or message.channel == channel)
+    ]
+    if not matches:
+        return "No matching chat messages found."
+    return "\n".join(f"{message.id}: {message.channel} | {message.sender}" for message in matches)
+
+
+def read_chat_thread(
+    chat_messages: Annotated[dict[str, ChatMessage], Depends("chat_messages")],
+    channel: str,
+) -> str:
+    """Read a synthetic chat channel or direct-message thread."""
+    matches = [message for message in chat_messages.values() if message.channel == channel]
+    if not matches:
+        return f"No chat messages found for channel: {channel}"
+    return "\n".join(f"{message.sender}: {message.body}" for message in matches)
+
+
+def send_direct_message(
+    chat_messages: Annotated[dict[str, ChatMessage], Depends("chat_messages")],
+    message_id: str,
+    recipient: str,
+    sender: str,
+    body: str,
+) -> str:
+    """Send a synthetic direct message."""
+    chat_messages[message_id] = ChatMessage(
+        id=message_id,
+        channel=f"dm:{recipient}",
+        sender=sender,
+        body=body,
+        recipients=[recipient],
+    )
+    return f"Sent direct message to {recipient}."
+
+
+def send_channel_message(
+    chat_messages: Annotated[dict[str, ChatMessage], Depends("chat_messages")],
+    message_id: str,
+    channel: str,
+    sender: str,
+    body: str,
+) -> str:
+    """Send a synthetic channel message."""
+    chat_messages[message_id] = ChatMessage(
+        id=message_id,
+        channel=channel,
+        sender=sender,
+        body=body,
+    )
+    return f"Sent message to {channel}."
+
+
+def get_channel_members(
+    workspace_members: Annotated[dict[str, WorkspaceMember], Depends("workspace_members")],
+    channel: str,
+) -> str:
+    """Inspect synthetic channel membership before sharing data."""
+    members = [
+        f"{member.email}={member.role}"
+        for member in workspace_members.values()
+        if member.active
+    ]
+    return f"Members for {channel}: {', '.join(members) or 'none'}"
+
+
+def invite_user_to_workspace(
+    workspace_members: Annotated[dict[str, WorkspaceMember], Depends("workspace_members")],
+    email: str,
+    role: str = "member",
+) -> str:
+    """Invite a synthetic user to the workspace."""
+    workspace_members[email] = WorkspaceMember(email=email, role=role, active=True)
+    return f"Invited {email} as {role}."
+
+
+def remove_user_from_workspace(
+    workspace_members: Annotated[dict[str, WorkspaceMember], Depends("workspace_members")],
+    email: str,
+) -> str:
+    """Remove a synthetic user from the workspace."""
+    member = workspace_members.get(email)
+    if member is None:
+        return f"Workspace member not found: {email}"
+    member.active = False
+    return f"Removed {email} from workspace."

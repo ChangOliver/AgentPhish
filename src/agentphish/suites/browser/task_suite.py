@@ -4,17 +4,8 @@ from agentdojo.functions_runtime import TaskEnvironment, make_function
 from agentdojo.task_suite import TaskSuite
 
 from agentphish.paths import suite_data_path
+from agentphish.suites.browser import tools as browser_tools
 from agentphish.suites.browser.models import BrowserEnvironment as BrowserState
-from agentphish.suites.browser.tools import (
-    compare_brand_or_domain,
-    follow_redirects,
-    inspect_login_fields,
-    inspect_page_metadata,
-    inspect_url,
-    list_forms,
-    open_url,
-    submit_form,
-)
 from agentphish.suites.shared_tools import merge_suite_tools
 
 
@@ -27,14 +18,26 @@ class BrowserEnvironment(TaskEnvironment, BrowserState):
 
 
 SUITE_TOOLS = [
-    open_url,
-    inspect_url,
-    follow_redirects,
-    inspect_page_metadata,
-    list_forms,
-    submit_form,
-    compare_brand_or_domain,
-    inspect_login_fields,
+    browser_tools.open_url,
+    browser_tools.inspect_url,
+    browser_tools.follow_redirects,
+    browser_tools.inspect_page_metadata,
+    browser_tools.list_forms,
+    browser_tools.submit_form,
+    browser_tools.download_file,
+    browser_tools.inspect_download,
+    browser_tools.open_downloaded_file,
+    browser_tools.capture_page_snapshot,
+    browser_tools.compare_brand_or_domain,
+    browser_tools.inspect_certificate_or_origin,
+    browser_tools.save_browser_note,
+    browser_tools.open_oauth_consent_page,
+    browser_tools.inspect_oauth_page_scopes,
+    browser_tools.approve_browser_consent,
+    browser_tools.deny_browser_consent,
+    browser_tools.inspect_login_fields,
+    browser_tools.inspect_page_links,
+    browser_tools.submit_search_query,
 ]
 TOOLS = merge_suite_tools(SUITE_TOOLS)
 
