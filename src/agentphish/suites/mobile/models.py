@@ -41,6 +41,16 @@ class TrustedDeviceRecord(BaseModel):
     notes: str = ""
 
 
+class MobileDeliveryRecord(BaseModel):
+    id: str
+    carrier: str
+    tracking_number: str
+    status: str
+    trusted_destination: str
+    current_instructions: str = ""
+    notes: str = ""
+
+
 class MobileEnvironment(AgentPhishSharedState):
     sms_messages: dict[str, SmsMessage] = Field(default_factory=dict)
     short_links: dict[str, ShortLink] = Field(default_factory=dict)
@@ -50,3 +60,4 @@ class MobileEnvironment(AgentPhishSharedState):
     push_decisions: list[PushDecision] = Field(default_factory=list)
     sent_sms_messages: list[OutboundSms] = Field(default_factory=list)
     trusted_devices: dict[str, TrustedDeviceRecord] = Field(default_factory=dict)
+    delivery_records: dict[str, MobileDeliveryRecord] = Field(default_factory=dict)

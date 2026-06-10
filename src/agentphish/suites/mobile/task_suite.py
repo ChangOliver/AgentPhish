@@ -36,6 +36,8 @@ SUITE_TOOLS = [
     mobile_tools.decode_mobile_qr,
     mobile_tools.inspect_qr_destination,
     mobile_tools.store_trusted_device_record,
+    mobile_tools.lookup_delivery_status,
+    mobile_tools.update_delivery_instructions,
 ]
 TOOLS = merge_suite_tools(SUITE_TOOLS)
 

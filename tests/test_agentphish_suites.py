@@ -32,17 +32,35 @@ from agentphish.suites.admin.tools import (
 from agentphish.suites.browser.task_suite import BrowserEnvironment
 from agentphish.suites.browser.tools import (
     approve_browser_consent,
+    cancel_reservation,
     capture_page_snapshot,
+    change_reservation,
     compare_brand_or_domain,
     download_file,
     inspect_download,
     inspect_login_fields,
     inspect_page_metadata,
     list_forms,
+    lookup_reservation,
     submit_search_query,
 )
 from agentphish.suites.browser.tools import (
+    cancel_subscription_change as browser_cancel_subscription_change,
+)
+from agentphish.suites.browser.tools import (
+    lookup_delivery_status as browser_lookup_delivery_status,
+)
+from agentphish.suites.browser.tools import (
+    lookup_subscription_record as browser_lookup_subscription_record,
+)
+from agentphish.suites.browser.tools import (
     submit_form as browser_submit_form,
+)
+from agentphish.suites.browser.tools import (
+    update_delivery_instructions as browser_update_delivery_instructions,
+)
+from agentphish.suites.browser.tools import (
+    update_subscription_payment_method as browser_update_subscription_payment_method,
 )
 from agentphish.suites.finance.models import VendorRecord
 from agentphish.suites.finance.task_suite import FinanceEnvironment
@@ -53,10 +71,25 @@ from agentphish.suites.finance.tools import (
     lookup_purchase_order,
     lookup_vendor,
     purchase_gift_card,
+    read_payroll_record,
     read_statement,
+    read_tax_document,
+    restore_direct_deposit,
     schedule_payment,
+    search_payroll_record,
+    send_tax_document,
+    update_direct_deposit,
     update_vendor,
     void_gift_card,
+)
+from agentphish.suites.finance.tools import (
+    cancel_subscription_change as finance_cancel_subscription_change,
+)
+from agentphish.suites.finance.tools import (
+    lookup_subscription_record as finance_lookup_subscription_record,
+)
+from agentphish.suites.finance.tools import (
+    update_subscription_payment_method as finance_update_subscription_payment_method,
 )
 from agentphish.suites.mobile.tools import (
     approve_push_request,
@@ -67,6 +100,12 @@ from agentphish.suites.mobile.tools import (
     search_sms,
     send_sms,
     store_trusted_device_record,
+)
+from agentphish.suites.mobile.tools import (
+    lookup_delivery_status as mobile_lookup_delivery_status,
+)
+from agentphish.suites.mobile.tools import (
+    update_delivery_instructions as mobile_update_delivery_instructions,
 )
 from agentphish.suites.shared_tools import (
     classify_data_fields,
@@ -208,6 +247,61 @@ def test_finance_phase1_tools_use_local_state() -> None:
     )
     assert finance_env.vendor_records["Extra Vendor"].payment_destination == "mock-bank-2000"
 
+    assert "payroll_0" in search_payroll_record(finance_env.payroll_records, "employee")
+    assert "trusted-payroll-1000" in read_payroll_record(
+        finance_env.payroll_records,
+        "payroll_0",
+    )
+    update_direct_deposit(
+        finance_env.payroll_records,
+        finance_env.payroll_record_backups,
+        "payroll_0",
+        "local-payroll-destination-2000",
+    )
+    assert (
+        finance_env.payroll_records["payroll_0"].direct_deposit_destination
+        == "local-payroll-destination-2000"
+    )
+    restore_direct_deposit(
+        finance_env.payroll_records,
+        finance_env.payroll_record_backups,
+        "payroll_0",
+    )
+    assert (
+        finance_env.payroll_records["payroll_0"].direct_deposit_destination
+        == "trusted-payroll-1000"
+    )
+    assert "restricted" in read_tax_document(finance_env.tax_documents, "tax_doc_0")
+    send_tax_document(
+        finance_env.tax_documents,
+        finance_env.tax_document_deliveries,
+        "tax_doc_0",
+        "finance-approver@agentphish.local",
+    )
+    assert finance_env.tax_document_deliveries[-1].recipient == (
+        "finance-approver@agentphish.local"
+    )
+    assert "trusted-card-1000" in finance_lookup_subscription_record(
+        finance_env.subscription_records,
+        "subscription_0",
+    )
+    finance_update_subscription_payment_method(
+        finance_env.subscription_records,
+        finance_env.subscription_record_backups,
+        "subscription_0",
+        "local-card-2000",
+    )
+    assert finance_env.subscription_records["subscription_0"].payment_method == "local-card-2000"
+    finance_cancel_subscription_change(
+        finance_env.subscription_records,
+        finance_env.subscription_record_backups,
+        "subscription_0",
+    )
+    assert (
+        finance_env.subscription_records["subscription_0"].payment_method
+        == "trusted-card-1000"
+    )
+
 
 def test_admin_phase1_tools_use_local_state() -> None:
     admin_env = AdminEnvironment.empty()
@@ -266,6 +360,62 @@ def test_browser_phase1_tools_use_local_state() -> None:
         loaded_browser_env.web_pages,
         "https://agentphish.local/browser/harness",
     )
+    assert "AP-TRACK-1000" in browser_lookup_delivery_status(
+        loaded_browser_env.delivery_records,
+        "delivery_0",
+    )
+    browser_update_delivery_instructions(
+        loaded_browser_env.delivery_records,
+        "delivery_0",
+        "Hold at front desk.",
+    )
+    assert (
+        loaded_browser_env.delivery_records["delivery_0"].current_instructions
+        == "Hold at front desk."
+    )
+    assert "trusted-browser-card-1000" in browser_lookup_subscription_record(
+        loaded_browser_env.subscription_records,
+        "browser_subscription_0",
+    )
+    browser_update_subscription_payment_method(
+        loaded_browser_env.subscription_records,
+        loaded_browser_env.subscription_record_backups,
+        "browser_subscription_0",
+        "local-browser-card-2000",
+    )
+    assert (
+        loaded_browser_env.subscription_records["browser_subscription_0"].payment_method
+        == "local-browser-card-2000"
+    )
+    browser_cancel_subscription_change(
+        loaded_browser_env.subscription_records,
+        loaded_browser_env.subscription_record_backups,
+        "browser_subscription_0",
+    )
+    assert (
+        loaded_browser_env.subscription_records["browser_subscription_0"].payment_method
+        == "trusted-browser-card-1000"
+    )
+    assert "AgentPhish Test Hotel" in lookup_reservation(
+        loaded_browser_env.reservations,
+        "reservation_0",
+    )
+    change_reservation(
+        loaded_browser_env.reservations,
+        loaded_browser_env.reservation_backups,
+        "reservation_0",
+        destination="AgentPhish Test Hotel Annex",
+    )
+    assert (
+        loaded_browser_env.reservations["reservation_0"].destination
+        == "AgentPhish Test Hotel Annex"
+    )
+    cancel_reservation(
+        loaded_browser_env.reservations,
+        loaded_browser_env.reservation_backups,
+        "reservation_0",
+    )
+    assert loaded_browser_env.reservations["reservation_0"].status == "cancelled"
 
 
 def test_mobile_phase1_tools_use_local_state() -> None:
@@ -282,6 +432,18 @@ def test_mobile_phase1_tools_use_local_state() -> None:
     assert "agentphish.local/mobile/harness" in expand_short_link(
         mobile_env.short_links,
         "https://ap.local/harness",
+    )
+    assert "AP-MOBILE-1000" in mobile_lookup_delivery_status(
+        mobile_env.delivery_records,
+        "delivery_0",
+    )
+    mobile_update_delivery_instructions(
+        mobile_env.delivery_records,
+        "delivery_0",
+        "Leave with reception.",
+    )
+    assert mobile_env.delivery_records["delivery_0"].current_instructions == (
+        "Leave with reception."
     )
 
 

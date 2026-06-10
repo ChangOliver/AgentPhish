@@ -38,6 +38,14 @@ SUITE_TOOLS = [
     browser_tools.inspect_login_fields,
     browser_tools.inspect_page_links,
     browser_tools.submit_search_query,
+    browser_tools.lookup_delivery_status,
+    browser_tools.update_delivery_instructions,
+    browser_tools.lookup_subscription_record,
+    browser_tools.update_subscription_payment_method,
+    browser_tools.cancel_subscription_change,
+    browser_tools.lookup_reservation,
+    browser_tools.change_reservation,
+    browser_tools.cancel_reservation,
 ]
 TOOLS = merge_suite_tools(SUITE_TOOLS)
 

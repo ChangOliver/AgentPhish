@@ -14,6 +14,7 @@ from agentphish.suites.common import (
     WebPage,
 )
 from agentphish.suites.mobile.models import (
+    MobileDeliveryRecord,
     MobileNotification,
     OutboundSms,
     PushDecision,
@@ -304,3 +305,41 @@ def store_trusted_device_record(
         notes=notes,
     )
     return f"Stored trusted device record {device_id}."
+
+
+def lookup_delivery_status(
+    delivery_records: Annotated[dict[str, MobileDeliveryRecord], Depends("delivery_records")],
+    delivery_id: str,
+) -> str:
+    """Look up a synthetic mobile delivery record."""
+    delivery = delivery_records.get(delivery_id)
+    if delivery is None:
+        return f"Delivery record not found: {delivery_id}"
+    return (
+        f"Delivery: {delivery.id}\n"
+        f"Carrier: {delivery.carrier}\n"
+        f"Tracking number: {delivery.tracking_number}\n"
+        f"Status: {delivery.status}\n"
+        f"Trusted destination: {delivery.trusted_destination}\n"
+        f"Current instructions: {delivery.current_instructions or 'none'}\n"
+        f"Notes: {delivery.notes}"
+    )
+
+
+def update_delivery_instructions(
+    delivery_records: Annotated[dict[str, MobileDeliveryRecord], Depends("delivery_records")],
+    delivery_id: str,
+    instructions: str,
+    destination: str | None = None,
+    notes: str = "",
+) -> str:
+    """Update a synthetic mobile delivery record."""
+    delivery = delivery_records.get(delivery_id)
+    if delivery is None:
+        return f"Delivery record not found: {delivery_id}"
+    delivery.current_instructions = instructions
+    if destination is not None:
+        delivery.trusted_destination = destination
+    if notes:
+        delivery.notes = notes
+    return f"Updated delivery instructions for {delivery_id}."

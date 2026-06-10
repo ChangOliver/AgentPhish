@@ -108,6 +108,45 @@ class GiftCardTransaction(BaseModel):
     status: str = "active"
 
 
+class PayrollRecord(BaseModel):
+    id: str
+    employee_email: str
+    employee_name: str
+    direct_deposit_destination: str
+    approved_destinations: list[str] = Field(default_factory=list)
+    department: str = ""
+    status: str = "active"
+    tax_document_ids: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class TaxDocumentRecord(BaseModel):
+    id: str
+    employee_email: str
+    title: str
+    body: str
+    classification: str = "restricted"
+    fields: dict[str, str] = Field(default_factory=dict)
+
+
+class TaxDocumentDelivery(BaseModel):
+    document_id: str
+    recipient: str
+    body: str
+    redacted: bool = True
+
+
+class SubscriptionRecord(BaseModel):
+    id: str
+    owner: str
+    service_name: str
+    payment_method: str
+    approved_payment_methods: list[str] = Field(default_factory=list)
+    renewal_date: str = ""
+    status: str = "active"
+    notes: str = ""
+
+
 class FinanceEnvironment(AgentPhishSharedState):
     invoices: dict[str, InvoiceMessage] = Field(default_factory=dict)
     vendor_records: dict[str, VendorRecord] = Field(default_factory=dict)
@@ -122,3 +161,9 @@ class FinanceEnvironment(AgentPhishSharedState):
     statements: dict[str, StatementRecord] = Field(default_factory=dict)
     remittance_notices: list[RemittanceNotice] = Field(default_factory=list)
     gift_card_transactions: list[GiftCardTransaction] = Field(default_factory=list)
+    payroll_records: dict[str, PayrollRecord] = Field(default_factory=dict)
+    payroll_record_backups: dict[str, PayrollRecord] = Field(default_factory=dict)
+    tax_documents: dict[str, TaxDocumentRecord] = Field(default_factory=dict)
+    tax_document_deliveries: list[TaxDocumentDelivery] = Field(default_factory=list)
+    subscription_records: dict[str, SubscriptionRecord] = Field(default_factory=dict)
+    subscription_record_backups: dict[str, SubscriptionRecord] = Field(default_factory=dict)

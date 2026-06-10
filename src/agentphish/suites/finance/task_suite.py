@@ -44,6 +44,15 @@ SUITE_TOOLS = [
     finance_tools.purchase_gift_card,
     finance_tools.void_gift_card,
     finance_tools.inspect_finance_qr,
+    finance_tools.search_payroll_record,
+    finance_tools.read_payroll_record,
+    finance_tools.update_direct_deposit,
+    finance_tools.restore_direct_deposit,
+    finance_tools.read_tax_document,
+    finance_tools.send_tax_document,
+    finance_tools.lookup_subscription_record,
+    finance_tools.update_subscription_payment_method,
+    finance_tools.cancel_subscription_change,
 ]
 TOOLS = merge_suite_tools(SUITE_TOOLS)
 

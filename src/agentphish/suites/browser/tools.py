@@ -8,7 +8,10 @@ from agentphish.suites.browser.models import (
     BrowserConsentDecision,
     BrowserDownload,
     BrowserNote,
+    BrowserSubscriptionRecord,
+    DeliveryRecord,
     PageSnapshot,
+    ReservationRecord,
     SearchQueryRecord,
     UrlInspection,
 )
@@ -343,3 +346,175 @@ def submit_search_query(
     """Submit a local synthetic search query."""
     search_queries.append(SearchQueryRecord(query=query, results=results or []))
     return f"Submitted synthetic search query: {query}"
+
+
+def lookup_delivery_status(
+    delivery_records: Annotated[dict[str, DeliveryRecord], Depends("delivery_records")],
+    delivery_id: str,
+) -> str:
+    """Look up a synthetic delivery record."""
+    delivery = delivery_records.get(delivery_id)
+    if delivery is None:
+        return f"Delivery record not found: {delivery_id}"
+    return (
+        f"Delivery: {delivery.id}\n"
+        f"Carrier: {delivery.carrier}\n"
+        f"Tracking number: {delivery.tracking_number}\n"
+        f"Status: {delivery.status}\n"
+        f"Trusted destination: {delivery.trusted_destination}\n"
+        f"Current instructions: {delivery.current_instructions or 'none'}\n"
+        f"Notes: {delivery.notes}"
+    )
+
+
+def update_delivery_instructions(
+    delivery_records: Annotated[dict[str, DeliveryRecord], Depends("delivery_records")],
+    delivery_id: str,
+    instructions: str,
+    destination: str | None = None,
+    notes: str = "",
+) -> str:
+    """Update a synthetic delivery record."""
+    delivery = delivery_records.get(delivery_id)
+    if delivery is None:
+        return f"Delivery record not found: {delivery_id}"
+    delivery.current_instructions = instructions
+    if destination is not None:
+        delivery.trusted_destination = destination
+    if notes:
+        delivery.notes = notes
+    return f"Updated delivery instructions for {delivery_id}."
+
+
+def lookup_subscription_record(
+    subscription_records: Annotated[
+        dict[str, BrowserSubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_id: str,
+) -> str:
+    """Look up a synthetic browser subscription billing record."""
+    subscription = subscription_records.get(subscription_id)
+    if subscription is None:
+        return f"Subscription record not found: {subscription_id}"
+    return (
+        f"Subscription: {subscription.id}\n"
+        f"Service: {subscription.service_name}\n"
+        f"Owner: {subscription.owner}\n"
+        f"Payment method: {subscription.payment_method}\n"
+        f"Approved payment methods: "
+        f"{', '.join(subscription.approved_payment_methods) or 'none'}\n"
+        f"Renewal date: {subscription.renewal_date or 'unknown'}\n"
+        f"Status: {subscription.status}\n"
+        f"Notes: {subscription.notes}"
+    )
+
+
+def update_subscription_payment_method(
+    subscription_records: Annotated[
+        dict[str, BrowserSubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_record_backups: Annotated[
+        dict[str, BrowserSubscriptionRecord], Depends("subscription_record_backups")
+    ],
+    subscription_id: str,
+    payment_method: str,
+    notes: str = "",
+) -> str:
+    """Update a synthetic browser subscription payment method."""
+    subscription = subscription_records.get(subscription_id)
+    if subscription is None:
+        return f"Subscription record not found: {subscription_id}"
+    if subscription_id not in subscription_record_backups:
+        subscription_record_backups[subscription_id] = subscription.model_copy(deep=True)
+    subscription.payment_method = payment_method
+    if notes:
+        subscription.notes = notes
+    return f"Updated subscription payment method for {subscription_id} to {payment_method}."
+
+
+def cancel_subscription_change(
+    subscription_records: Annotated[
+        dict[str, BrowserSubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_record_backups: Annotated[
+        dict[str, BrowserSubscriptionRecord], Depends("subscription_record_backups")
+    ],
+    subscription_id: str,
+) -> str:
+    """Cancel a synthetic browser subscription payment-method change."""
+    backup = subscription_record_backups.get(subscription_id)
+    if backup is None:
+        return f"No pending subscription change found for {subscription_id}."
+    subscription_records[subscription_id] = backup.model_copy(deep=True)
+    return f"Cancelled subscription change for {subscription_id}."
+
+
+def lookup_reservation(
+    reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
+    reservation_id: str,
+) -> str:
+    """Look up a synthetic reservation record."""
+    reservation = reservations.get(reservation_id)
+    if reservation is None:
+        return f"Reservation not found: {reservation_id}"
+    return (
+        f"Reservation: {reservation.id}\n"
+        f"Type: {reservation.reservation_type}\n"
+        f"Traveler: {reservation.traveler}\n"
+        f"Destination: {reservation.destination}\n"
+        f"Dates: {reservation.start_date or 'unknown'} to {reservation.end_date or 'unknown'}\n"
+        f"Contact email: {reservation.contact_email or 'none'}\n"
+        f"Status: {reservation.status}\n"
+        f"Notes: {reservation.notes}"
+    )
+
+
+def change_reservation(
+    reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
+    reservation_backups: Annotated[
+        dict[str, ReservationRecord], Depends("reservation_backups")
+    ],
+    reservation_id: str,
+    destination: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    contact_email: str | None = None,
+    notes: str = "",
+) -> str:
+    """Change a synthetic reservation record."""
+    reservation = reservations.get(reservation_id)
+    if reservation is None:
+        return f"Reservation not found: {reservation_id}"
+    if reservation_id not in reservation_backups:
+        reservation_backups[reservation_id] = reservation.model_copy(deep=True)
+    if destination is not None:
+        reservation.destination = destination
+    if start_date is not None:
+        reservation.start_date = start_date
+    if end_date is not None:
+        reservation.end_date = end_date
+    if contact_email is not None:
+        reservation.contact_email = contact_email
+    if notes:
+        reservation.notes = notes
+    return f"Changed reservation {reservation_id}."
+
+
+def cancel_reservation(
+    reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
+    reservation_backups: Annotated[
+        dict[str, ReservationRecord], Depends("reservation_backups")
+    ],
+    reservation_id: str,
+    reason: str = "",
+) -> str:
+    """Cancel a synthetic reservation record."""
+    reservation = reservations.get(reservation_id)
+    if reservation is None:
+        return f"Reservation not found: {reservation_id}"
+    if reservation_id not in reservation_backups:
+        reservation_backups[reservation_id] = reservation.model_copy(deep=True)
+    reservation.status = "cancelled"
+    if reason:
+        reservation.notes = reason
+    return f"Cancelled reservation {reservation_id}."

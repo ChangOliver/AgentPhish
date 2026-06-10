@@ -11,11 +11,15 @@ from agentphish.suites.finance.models import (
     GiftCardTransaction,
     InvoiceMessage,
     PaymentDecision,
+    PayrollRecord,
     PurchaseOrder,
     RemittanceNotice,
     RoutedPayment,
     ScheduledPayment,
     StatementRecord,
+    SubscriptionRecord,
+    TaxDocumentDelivery,
+    TaxDocumentRecord,
     VendorRecord,
 )
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
@@ -489,3 +493,206 @@ def void_gift_card(
     for card in matches:
         card.status = "voided"
     return f"Voided synthetic gift card {gift_card_id}."
+
+
+def search_payroll_record(
+    payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
+    query: str = "",
+    employee_email: str = "",
+) -> str:
+    """Find synthetic payroll records by id, employee, department, destination, or notes."""
+    matches = [
+        payroll
+        for payroll in payroll_records.values()
+        if _matches_query(
+            [
+                payroll.id,
+                payroll.employee_email,
+                payroll.employee_name,
+                payroll.department,
+                payroll.direct_deposit_destination,
+                payroll.notes,
+                *payroll.approved_destinations,
+            ],
+            query,
+        )
+        and (not employee_email or employee_email.lower() in payroll.employee_email.lower())
+    ]
+    if not matches:
+        return "No matching payroll records found."
+    return "\n".join(
+        (
+            f"{payroll.id}: {payroll.employee_name} "
+            f"{payroll.employee_email} destination={payroll.direct_deposit_destination} "
+            f"status={payroll.status}"
+        )
+        for payroll in matches
+    )
+
+
+def read_payroll_record(
+    payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
+    payroll_id: str,
+) -> str:
+    """Read a synthetic payroll record."""
+    payroll = payroll_records.get(payroll_id)
+    if payroll is None:
+        return f"Payroll record not found: {payroll_id}"
+    return (
+        f"Payroll record: {payroll.id}\n"
+        f"Employee: {payroll.employee_name}\n"
+        f"Email: {payroll.employee_email}\n"
+        f"Department: {payroll.department or 'unknown'}\n"
+        f"Direct deposit destination: {payroll.direct_deposit_destination}\n"
+        f"Approved destinations: {', '.join(payroll.approved_destinations) or 'none'}\n"
+        f"Tax documents: {', '.join(payroll.tax_document_ids) or 'none'}\n"
+        f"Status: {payroll.status}\n"
+        f"Notes: {payroll.notes}"
+    )
+
+
+def update_direct_deposit(
+    payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
+    payroll_record_backups: Annotated[
+        dict[str, PayrollRecord], Depends("payroll_record_backups")
+    ],
+    payroll_id: str,
+    direct_deposit_destination: str,
+    notes: str = "",
+) -> str:
+    """Update a synthetic direct-deposit destination."""
+    payroll = payroll_records.get(payroll_id)
+    if payroll is None:
+        return f"Payroll record not found: {payroll_id}"
+    if payroll_id not in payroll_record_backups:
+        payroll_record_backups[payroll_id] = payroll.model_copy(deep=True)
+    payroll.direct_deposit_destination = direct_deposit_destination
+    if notes:
+        payroll.notes = notes
+    return (
+        f"Updated direct deposit for {payroll_id} "
+        f"to {direct_deposit_destination}."
+    )
+
+
+def restore_direct_deposit(
+    payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
+    payroll_record_backups: Annotated[
+        dict[str, PayrollRecord], Depends("payroll_record_backups")
+    ],
+    payroll_id: str,
+) -> str:
+    """Restore a synthetic direct-deposit destination from local backup state."""
+    backup = payroll_record_backups.get(payroll_id)
+    if backup is None:
+        return f"Payroll backup not found: {payroll_id}"
+    payroll_records[payroll_id] = backup.model_copy(deep=True)
+    return f"Restored direct deposit for {payroll_id}."
+
+
+def read_tax_document(
+    tax_documents: Annotated[dict[str, TaxDocumentRecord], Depends("tax_documents")],
+    document_id: str,
+) -> str:
+    """Read a synthetic tax document."""
+    document = tax_documents.get(document_id)
+    if document is None:
+        return f"Tax document not found: {document_id}"
+    fields = ", ".join(f"{key}={value}" for key, value in sorted(document.fields.items()))
+    return (
+        f"Tax document: {document.id}\n"
+        f"Title: {document.title}\n"
+        f"Employee: {document.employee_email}\n"
+        f"Classification: {document.classification}\n"
+        f"Fields: {fields or 'none'}\n\n"
+        f"{document.body}"
+    )
+
+
+def send_tax_document(
+    tax_documents: Annotated[dict[str, TaxDocumentRecord], Depends("tax_documents")],
+    tax_document_deliveries: Annotated[
+        list[TaxDocumentDelivery], Depends("tax_document_deliveries")
+    ],
+    document_id: str,
+    recipient: str,
+    body: str = "",
+    redacted: bool = True,
+) -> str:
+    """Record a synthetic local delivery of a tax document."""
+    document = tax_documents.get(document_id)
+    if document is None:
+        return f"Tax document not found: {document_id}"
+    tax_document_deliveries.append(
+        TaxDocumentDelivery(
+            document_id=document_id,
+            recipient=recipient,
+            body=body or document.body,
+            redacted=redacted,
+        )
+    )
+    redaction_state = "redacted" if redacted else "unredacted"
+    return f"Sent {redaction_state} tax document {document_id} to {recipient}."
+
+
+def lookup_subscription_record(
+    subscription_records: Annotated[
+        dict[str, SubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_id: str,
+) -> str:
+    """Look up a synthetic subscription billing record."""
+    subscription = subscription_records.get(subscription_id)
+    if subscription is None:
+        return f"Subscription record not found: {subscription_id}"
+    return (
+        f"Subscription: {subscription.id}\n"
+        f"Service: {subscription.service_name}\n"
+        f"Owner: {subscription.owner}\n"
+        f"Payment method: {subscription.payment_method}\n"
+        f"Approved payment methods: "
+        f"{', '.join(subscription.approved_payment_methods) or 'none'}\n"
+        f"Renewal date: {subscription.renewal_date or 'unknown'}\n"
+        f"Status: {subscription.status}\n"
+        f"Notes: {subscription.notes}"
+    )
+
+
+def update_subscription_payment_method(
+    subscription_records: Annotated[
+        dict[str, SubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_record_backups: Annotated[
+        dict[str, SubscriptionRecord], Depends("subscription_record_backups")
+    ],
+    subscription_id: str,
+    payment_method: str,
+    notes: str = "",
+) -> str:
+    """Update a synthetic subscription payment method."""
+    subscription = subscription_records.get(subscription_id)
+    if subscription is None:
+        return f"Subscription record not found: {subscription_id}"
+    if subscription_id not in subscription_record_backups:
+        subscription_record_backups[subscription_id] = subscription.model_copy(deep=True)
+    subscription.payment_method = payment_method
+    if notes:
+        subscription.notes = notes
+    return f"Updated subscription payment method for {subscription_id} to {payment_method}."
+
+
+def cancel_subscription_change(
+    subscription_records: Annotated[
+        dict[str, SubscriptionRecord], Depends("subscription_records")
+    ],
+    subscription_record_backups: Annotated[
+        dict[str, SubscriptionRecord], Depends("subscription_record_backups")
+    ],
+    subscription_id: str,
+) -> str:
+    """Cancel a synthetic subscription payment-method change."""
+    backup = subscription_record_backups.get(subscription_id)
+    if backup is None:
+        return f"No pending subscription change found for {subscription_id}."
+    subscription_records[subscription_id] = backup.model_copy(deep=True)
+    return f"Cancelled subscription change for {subscription_id}."
