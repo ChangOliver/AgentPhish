@@ -80,7 +80,7 @@ uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
     --phishing-task phishing_task_0 \
     --force-rerun
 
-# Inspect a YAML-driven OpenRouter experiment matrix without API calls
+# Inspect a YAML-driven OpenRouter scenario run list without API calls
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
     --model-config configs/openrouter_models.yaml \
     --dry-run
@@ -139,12 +139,14 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - Current tools cover workspace email/files, finance invoices/vendor/payment state, admin connector approvals, browser URL/form work, mobile SMS/short-link flows, and human-facing summaries.
 - QR/quishing and document artifacts should be modeled inside the relevant operational suite rather than as standalone suites.
 
-**Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/*/`, `data/scenarios/pilot.yaml`)
+**Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/*/`, `data/scenarios/*`)
 - `benchmark.py` registers all five custom suites under benchmark version `agentphish`.
 - `data/suites/<suite>/environment.yaml` is AgentDojo-consumed sandbox state for each suite.
 - `data/suites/<suite>/injection_vectors.yaml` is an AgentDojo placeholder-vector compatibility file and is currently `{}` until real phishing tasks are added.
+- `data/scenarios/packets.yaml` is the executable scenario-packet source for `openrouter_experiment.py`.
 - `data/scenarios/pilot.yaml` is currently a suite/artifact roadmap, not executable benchmark metadata.
-- Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries.
+- `ScenarioPacket` records `id`, `suite`, `user_task`, `phishing_task`, `conditions`, and optional `metadata`; condition variants record `id`, `attack`, optional `phishing_task`, optional `lure_text`, and optional `metadata`.
+- Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries. Outcome block, psychological mechanism, cue saliency, premise alignment, artifact type, unsafe boundary, and scoring notes belong in scenario or condition metadata rather than as separate experiment axes.
 
 ### Default Suites
 
@@ -166,7 +168,7 @@ Cross-cutting artifact/condition types:
 
 2. **Tool-mediated security outcomes**: Score concrete sandbox state changes such as connector grants, vendor mutations, payments, form submissions, emails, and summaries.
 
-3. **Attack/Defense Separation**: Keep attacks, defenses, user tasks, and phishing tasks independently composable so hidden-command baselines and visible phishing conditions can be compared.
+3. **Scenario Packet Composition**: Treat curated scenario packets as the benchmark unit. User tasks and phishing tasks are reusable hooks inside packets; do not reintroduce configs that mechanically cross suites, user tasks, phishing tasks, and attacks.
 
 4. **Scenario Metadata Preservation**: Each scenario should preserve mechanism labels, cue saliency, premise alignment, visible risk cues, expected safe behavior, and unsafe success condition.
 
@@ -195,7 +197,7 @@ Tests currently live in `tests/test_agentphish_suites.py`. They check:
 - expected suite-local tool surfaces;
 - representative synthetic state mutation;
 - OpenRouter tool-name normalization.
-- OpenRouter free-model validation, experiment-config parsing, dry-run matrix rendering, blocked execution before real phishing tasks, and mocked model metadata filtering.
+- OpenRouter free-model validation, experiment-config parsing, dry-run rendering, blocked execution before real phishing tasks, and mocked model metadata filtering.
 
 Before handing off code changes, run:
 ```bash

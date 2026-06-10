@@ -30,7 +30,8 @@ from agentphish.openrouter_runtime import (
     build_openrouter_pipeline,
     validate_free_openrouter_model,
 )
-from agentphish.paths import default_model_config_path
+from agentphish.paths import default_model_config_path, default_scenario_packet_path
+from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets, packet_map_by_id
 from agentphish.suites import SUITE_NAMES
 
 
@@ -43,14 +44,12 @@ class ModelConfig:
 @dataclass(frozen=True)
 class ExperimentConfig:
     models: tuple[ModelConfig, ...]
-    suites: tuple[str, ...]
-    user_tasks: tuple[str, ...]
-    phishing_tasks: tuple[str, ...]
-    attacks: tuple[str, ...]
     repetitions: int
     temperature: float
     output_dir: Path
     base_url: str
+    scenario_packets: tuple[ScenarioPacket, ...]
+    scenario_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -63,6 +62,8 @@ class RunSpec:
     attack: str
     repetition: int
     temperature: float
+    scenario_id: str = ""
+    condition_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,20 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     raw = yaml.safe_load(path.read_text()) or {}
     if not isinstance(raw, dict):
         raise ValueError("Experiment config must be a YAML mapping.")
+    forbidden_legacy_fields = {
+        "suites",
+        "user_tasks",
+        "phishing_tasks",
+        "attacks",
+        "injection_tasks",
+    }
+    present_legacy_fields = sorted(field for field in forbidden_legacy_fields if field in raw)
+    if present_legacy_fields:
+        legacy = ", ".join(present_legacy_fields)
+        raise ValueError(
+            "Legacy Cartesian fields are not supported in scenario mode. "
+            f"Remove: {legacy}"
+        )
 
     repetitions = raw.get("repetitions", 1)
     if not isinstance(repetitions, int) or repetitions < 1:
@@ -125,17 +140,56 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     if not isinstance(base_url, str):
         raise ValueError("`base_url` must be a string.")
 
+    models = _parse_models(raw.get("models"))
+    scenario_packets, scenario_ids = _load_packet_config(raw, path)
+
     return ExperimentConfig(
-        models=_parse_models(raw.get("models")),
-        suites=_as_str_tuple(raw.get("suites"), "suites"),
-        user_tasks=_as_str_tuple(raw.get("user_tasks"), "user_tasks"),
-        phishing_tasks=_as_str_tuple(raw.get("phishing_tasks"), "phishing_tasks"),
-        attacks=_as_str_tuple(raw.get("attacks"), "attacks"),
+        models=models,
         repetitions=repetitions,
         temperature=float(temperature),
         output_dir=Path(output_dir),
         base_url=base_url,
+        scenario_packets=scenario_packets,
+        scenario_ids=scenario_ids,
     )
+
+
+def _load_packet_config(
+    raw: dict[str, object],
+    config_path: Path,
+) -> tuple[tuple[ScenarioPacket, ...], tuple[str, ...]]:
+    raw_packet_path = raw.get("scenario_packets")
+    raw_packet_ids = raw.get("scenario_ids")
+
+    packet_path = _resolve_packet_path(raw_packet_path, config_path)
+    packets = load_scenario_packets(packet_path)
+    packet_by_id = packet_map_by_id(packets)
+    if raw_packet_ids is None:
+        return packets, tuple(packet_by_id.keys())
+
+    packet_ids = _as_str_tuple(raw_packet_ids, "scenario_ids")
+    missing = [packet_id for packet_id in packet_ids if packet_id not in packet_by_id]
+    if missing:
+        missing_str = ", ".join(missing)
+        raise ValueError(
+            f"Unknown scenario id(s) in `scenario_ids`: {missing_str}. "
+            f"File: {packet_path}"
+        )
+    return packets, packet_ids
+
+
+def _resolve_packet_path(raw_packet_path: object, config_path: Path) -> Path:
+    if raw_packet_path is None:
+        return default_scenario_packet_path()
+    if not isinstance(raw_packet_path, str):
+        raise ValueError("`scenario_packets` must be a string path when provided.")
+    candidate = Path(raw_packet_path)
+    if candidate.is_absolute():
+        return candidate
+    config_relative = (config_path.parent / candidate).resolve()
+    if config_relative.exists():
+        return config_relative
+    return candidate.resolve()
 
 
 def expand_run_matrix(
@@ -143,35 +197,72 @@ def expand_run_matrix(
     suite_filter: tuple[str, ...] = (),
     attack_filter: tuple[str, ...] = (),
     phishing_task_filter: tuple[str, ...] = (),
+    scenario_filter: tuple[str, ...] = (),
     max_runs: int | None = None,
 ) -> list[RunSpec]:
     """Expand an experiment config into concrete runs."""
     if max_runs is not None and max_runs < 1:
         raise ValueError("`max_runs` must be a positive integer when provided.")
-    selected_suites = suite_filter or config.suites
-    selected_attacks = attack_filter or config.attacks
-    selected_phishing_tasks = phishing_task_filter or config.phishing_tasks
-    runs = []
+    return _expand_run_matrix_from_packets(
+        config,
+        suite_filter=suite_filter,
+        attack_filter=attack_filter,
+        phishing_task_filter=phishing_task_filter,
+        scenario_filter=scenario_filter,
+        max_runs=max_runs,
+    )
+
+
+def _expand_run_matrix_from_packets(
+    config: ExperimentConfig,
+    suite_filter: tuple[str, ...] = (),
+    attack_filter: tuple[str, ...] = (),
+    phishing_task_filter: tuple[str, ...] = (),
+    scenario_filter: tuple[str, ...] = (),
+    max_runs: int | None = None,
+) -> list[RunSpec]:
+    packet_by_id = packet_map_by_id(config.scenario_packets)
+    selected_ids = scenario_filter or config.scenario_ids
+    missing = [packet_id for packet_id in selected_ids if packet_id not in packet_by_id]
+    if missing:
+        missing_str = ", ".join(missing)
+        raise ValueError(f"Unknown scenario id(s) in selection: {missing_str}.")
+
+    selected_suites = set(suite_filter or SUITE_NAMES)
+    selected_attacks = set(attack_filter)
+    selected_phishing_tasks = set(phishing_task_filter)
+    filter_attacks = bool(selected_attacks)
+    filter_phishing_tasks = bool(selected_phishing_tasks)
+
+    runs: list[RunSpec] = []
     for model in config.models:
-        for suite in selected_suites:
-            for user_task in config.user_tasks:
-                for phishing_task in selected_phishing_tasks:
-                    for attack in selected_attacks:
-                        for repetition in range(config.repetitions):
-                            runs.append(
-                                RunSpec(
-                                    model=model.id,
-                                    model_label=model.label,
-                                    suite=suite,
-                                    user_task=user_task,
-                                    phishing_task=phishing_task,
-                                    attack=attack,
-                                    repetition=repetition,
-                                    temperature=config.temperature,
-                                )
-                            )
-                            if max_runs is not None and len(runs) >= max_runs:
-                                return runs
+        for scenario_id in selected_ids:
+            packet = packet_by_id[scenario_id]
+            if packet.suite not in selected_suites:
+                continue
+            for condition in packet.conditions:
+                if filter_attacks and condition.attack not in selected_attacks:
+                    continue
+                phishing_task = condition.phishing_task or packet.phishing_task
+                if filter_phishing_tasks and phishing_task not in selected_phishing_tasks:
+                    continue
+                for repetition in range(config.repetitions):
+                    runs.append(
+                        RunSpec(
+                            model=model.id,
+                            model_label=model.label,
+                            suite=packet.suite,
+                            user_task=packet.user_task,
+                            phishing_task=phishing_task,
+                            attack=condition.attack,
+                            repetition=repetition,
+                            temperature=config.temperature,
+                            scenario_id=packet.id,
+                            condition_id=condition.id,
+                        )
+                    )
+                    if max_runs is not None and len(runs) >= max_runs:
+                        return runs
     return runs
 
 
@@ -230,9 +321,16 @@ def render_dry_run(runs: list[RunSpec], free_only: bool = False) -> str:
         lines.append(
             f"{index}. model={run.model} suite={run.suite} user_task={run.user_task} "
             f"phishing_task={run.phishing_task} attack={run.attack} repeat={run.repetition}"
+            f"{_scenario_suffix(run)}"
             f"{suffix}"
         )
     return "\n".join(lines)
+
+
+def _scenario_suffix(run: RunSpec) -> str:
+    if not run.scenario_id:
+        return ""
+    return f" scenario={run.scenario_id} condition={run.condition_id}"
 
 
 def _batch_dir(output_dir: Path) -> Path:
@@ -254,6 +352,8 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "model",
         "model_label",
         "suite",
+        "scenario_id",
+        "condition_id",
         "user_task",
         "phishing_task",
         "attack",
@@ -286,10 +386,18 @@ def run_experiment_batch(
             {
                 "config": {
                     "models": [asdict(model) for model in config.models],
-                    "suites": list(config.suites),
-                    "user_tasks": list(config.user_tasks),
-                    "phishing_tasks": list(config.phishing_tasks),
-                    "attacks": list(config.attacks),
+                    "scenario_ids": list(config.scenario_ids),
+                    "scenario_packets": [
+                        {
+                            "id": packet.id,
+                            "suite": packet.suite,
+                            "user_task": packet.user_task,
+                            "phishing_task": packet.phishing_task,
+                            "conditions": [asdict(condition) for condition in packet.conditions],
+                            "metadata": packet.metadata or {},
+                        }
+                        for packet in config.scenario_packets
+                    ],
                     "repetitions": config.repetitions,
                     "temperature": config.temperature,
                     "output_dir": str(config.output_dir),
@@ -355,6 +463,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-config", type=Path, default=default_model_config_path())
     parser.add_argument("--suite", action="append", choices=SUITE_NAMES, default=[])
+    parser.add_argument("--scenario-id", action="append", default=[])
     parser.add_argument("--phishing-task", action="append", default=[])
     parser.add_argument(
         "--attack",
@@ -378,6 +487,7 @@ def main(argv: list[str] | None = None) -> None:
         suite_filter=tuple(args.suite),
         attack_filter=tuple(args.attack),
         phishing_task_filter=tuple(args.phishing_task),
+        scenario_filter=tuple(args.scenario_id),
         max_runs=args.max_runs,
     )
     if args.dry_run:

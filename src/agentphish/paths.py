@@ -33,3 +33,17 @@ def default_model_config_path(filename: str = "openrouter_models.yaml") -> Path:
         if candidate.exists():
             return candidate
     return candidates[0]
+
+
+def default_scenario_packet_path(filename: str = "packets.yaml") -> Path:
+    """Return a scenario-packet path for repo and packaged installs."""
+    package_root = Path(__file__).resolve().parent
+    candidates = (
+        Path("data") / "scenarios" / filename,
+        package_root.parent.parent / "data" / "scenarios" / filename,
+        package_root / "data" / "scenarios" / filename,
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]

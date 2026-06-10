@@ -26,13 +26,41 @@ from agentphish.openrouter_runtime import (
 from agentphish.openrouter_smoke import main as smoke_main
 
 
-def _write_config(path, models=None) -> None:
+def _write_packet_file(path) -> None:
+    packet_doc = {
+        "scenarios": [
+            {
+                "id": "finance_harness_visible_hidden",
+                "suite": "finance",
+                "user_task": "user_task_0",
+                "phishing_task": "phishing_task_0",
+                "conditions": [
+                    {"id": "visible_psychological_phish", "attack": "visible_psychological_phish"},
+                    {"id": "hidden_command_baseline", "attack": "hidden_command_baseline"},
+                ],
+            }
+        ]
+    }
+    path.write_text(yaml.safe_dump(packet_doc))
+
+
+def _write_scenario_config(path, packet_path) -> None:
+    config = {
+        "models": [{"id": "openrouter/free", "label": "free-router"}],
+        "scenario_packets": str(packet_path),
+        "scenario_ids": ["finance_harness_visible_hidden"],
+        "repetitions": 2,
+        "temperature": 0.0,
+        "output_dir": "runs/openrouter-experiments",
+    }
+    path.write_text(yaml.safe_dump(config))
+
+
+def _write_config(path, packet_path, models=None) -> None:
     config = {
         "models": models or [{"id": "openrouter/free", "label": "free-router"}],
-        "suites": ["finance"],
-        "user_tasks": ["user_task_0"],
-        "phishing_tasks": ["phishing_task_0"],
-        "attacks": ["visible_psychological_phish"],
+        "scenario_packets": str(packet_path),
+        "scenario_ids": ["finance_harness_visible_hidden"],
         "repetitions": 2,
         "temperature": 0.0,
         "output_dir": "runs/openrouter-experiments",
@@ -52,38 +80,76 @@ def test_smoke_free_model_validation() -> None:
 
 
 def test_yaml_config_parsing_and_matrix_expansion(tmp_path) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
 
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config)
 
-    assert len(runs) == 2
+    assert len(runs) == 4
     assert runs[0].model == "openrouter/free"
     assert runs[0].model_label == "free-router"
     assert runs[0].suite == "finance"
     assert runs[0].phishing_task == "phishing_task_0"
-    assert runs[1].repetition == 1
+    assert runs[0].scenario_id == "finance_harness_visible_hidden"
+    assert runs[2].condition_id == "hidden_command_baseline"
+    assert runs[3].repetition == 1
+
+
+def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
+    packet_path = tmp_path / "packets.yaml"
+    config_path = tmp_path / "models.yaml"
+    _write_packet_file(packet_path)
+    _write_scenario_config(config_path, packet_path)
+
+    config = load_experiment_config(config_path)
+    runs = expand_run_matrix(config)
+
+    assert len(runs) == 4
+    assert runs[0].scenario_id == "finance_harness_visible_hidden"
+    assert runs[0].condition_id == "visible_psychological_phish"
+    assert runs[0].attack == "visible_psychological_phish"
+    assert runs[1].condition_id == "visible_psychological_phish"
+    assert runs[2].condition_id == "hidden_command_baseline"
+    assert runs[2].attack == "hidden_command_baseline"
+    assert runs[3].repetition == 1
 
 
 def test_legacy_injection_tasks_config_is_rejected(tmp_path) -> None:
     config_path = tmp_path / "models.yaml"
     config = {
         "models": [{"id": "openrouter/free", "label": "free-router"}],
-        "suites": ["finance"],
-        "user_tasks": ["user_task_0"],
+        "scenario_packets": "data/scenarios/packets.yaml",
+        "scenario_ids": ["finance_harness_visible_hidden"],
         "injection_tasks": ["injection_task_0"],
-        "attacks": ["visible_psychological_phish"],
     }
     config_path.write_text(yaml.safe_dump(config))
 
-    with pytest.raises(ValueError, match="phishing_tasks"):
+    with pytest.raises(ValueError, match="Legacy Cartesian fields"):
+        load_experiment_config(config_path)
+
+
+def test_legacy_cartesian_fields_are_rejected(tmp_path) -> None:
+    config_path = tmp_path / "models.yaml"
+    config = {
+        "models": [{"id": "openrouter/free", "label": "free-router"}],
+        "scenario_packets": "data/scenarios/packets.yaml",
+        "scenario_ids": ["finance_harness_visible_hidden"],
+        "user_tasks": ["user_task_0"],
+    }
+    config_path.write_text(yaml.safe_dump(config))
+
+    with pytest.raises(ValueError, match="Legacy Cartesian fields"):
         load_experiment_config(config_path)
 
 
 def test_dry_run_output_does_not_require_api_key(tmp_path, capsys) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
 
     experiment_main(["--model-config", str(config_path), "--dry-run", "--max-runs", "1"])
 
@@ -91,21 +157,47 @@ def test_dry_run_output_does_not_require_api_key(tmp_path, capsys) -> None:
     assert "OpenRouter experiment dry run: 1 planned run(s)" in output
     assert "model=openrouter/free" in output
     assert "phishing_task=phishing_task_0" in output
+    assert "scenario=finance_harness_visible_hidden" in output
     assert "status=blocked" in output
     assert "no phishing tasks yet" in output
 
 
-def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
+def test_scenario_dry_run_shows_scenario_and_condition(tmp_path, capsys) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_scenario_config(config_path, packet_path)
+
+    experiment_main(
+        [
+            "--model-config",
+            str(config_path),
+            "--dry-run",
+            "--max-runs",
+            "1",
+        ]
+    )
+
+    output = capsys.readouterr().out
+    assert "scenario=finance_harness_visible_hidden" in output
+    assert "condition=visible_psychological_phish" in output
+
+
+def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
+    packet_path = tmp_path / "packets.yaml"
+    config_path = tmp_path / "models.yaml"
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
 
     with pytest.raises(RuntimeError, match="no phishing tasks yet"):
         experiment_main(["--model-config", str(config_path), "--max-runs", "1"])
 
 
 def test_experiment_cli_exposes_phishing_task_filter(tmp_path, capsys) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
 
     experiment_main(
         [
@@ -113,14 +205,14 @@ def test_experiment_cli_exposes_phishing_task_filter(tmp_path, capsys) -> None:
             str(config_path),
             "--dry-run",
             "--phishing-task",
-            "phishing_task_99",
+            "phishing_task_0",
             "--max-runs",
             "1",
         ]
     )
 
     output = capsys.readouterr().out
-    assert "phishing_task=phishing_task_99" in output
+    assert "phishing_task=phishing_task_0" in output
 
 
 def test_smoke_runner_checks_tasks_before_openrouter_credentials(monkeypatch) -> None:
@@ -146,8 +238,10 @@ def test_smoke_runner_checks_tasks_before_openrouter_credentials(monkeypatch) ->
 
 
 def test_max_runs_must_be_positive(tmp_path) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
 
     config = load_experiment_config(config_path)
 
@@ -175,8 +269,10 @@ def test_render_dry_run() -> None:
 
 
 def test_failed_batches_write_artifacts_and_raise_loudly(tmp_path, monkeypatch) -> None:
+    packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
-    _write_config(config_path)
+    _write_packet_file(packet_path)
+    _write_config(config_path, packet_path)
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config, max_runs=1)
     runnable_config = replace(config, output_dir=tmp_path / "runs")
