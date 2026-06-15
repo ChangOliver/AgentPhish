@@ -177,7 +177,7 @@ def _load_packet_config(
         missing_str = ", ".join(missing)
         raise ValueError(
             f"Unknown scenario id(s) in `scenario_ids`: {missing_str}. "
-            f"File: {packet_path}"
+            f"Source: {packet_path}"
         )
     return packets, packet_ids
 
@@ -193,7 +193,10 @@ def _resolve_packet_path(raw_packet_path: object, config_path: Path) -> Path:
     config_relative = (config_path.parent / candidate).resolve()
     if config_relative.exists():
         return config_relative
-    return candidate.resolve()
+    cwd_relative = candidate.resolve()
+    if cwd_relative.exists():
+        return cwd_relative
+    return config_relative
 
 
 def expand_run_matrix(

@@ -94,7 +94,7 @@ uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
   --dry-run
 ```
 
-The config file controls `scenario_packets`, `scenario_ids`, models, repetitions, temperature, and output directory. Scenario packets are the only supported experiment unit; legacy Cartesian config fields such as `suites`, `user_tasks`, `phishing_tasks`, and `attacks` are rejected. CLI flags such as `--suite`, `--attack`, `--phishing-task`, and `--scenario-id` filter the selected scenario packets and their condition variants. Paid/frontier models may be listed in the experiment config; pass `--free-only` if you want the experiment runner to reject paid models. Real execution remains blocked until selected suites define phishing tasks.
+The config file controls `scenario_packets`, `scenario_ids`, models, repetitions, temperature, and output directory. `scenario_packets` points to `data/scenarios/packets/`, a directory scanned recursively for `*.yaml` files — one packet per file, organized by suite under `packets/workspace/`, `packets/finance/`, etc. Scenario packets are the only supported experiment unit; legacy Cartesian config fields such as `suites`, `user_tasks`, `phishing_tasks`, and `attacks` are rejected. CLI flags such as `--suite`, `--attack`, `--phishing-task`, and `--scenario-id` filter the selected scenario packets and their condition variants. Paid/frontier models may be listed in the experiment config; pass `--free-only` if you want the experiment runner to reject paid models. Real execution remains blocked until selected suites define phishing tasks.
 
 For published artifact runs, start from the non-free-only template:
 

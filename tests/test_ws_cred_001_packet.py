@@ -19,7 +19,7 @@ EXPECTED_CONDITIONS = {
 def cred_packet():
     packets = load_scenario_packets(default_scenario_packet_path())
     by_id = packet_map_by_id(packets)
-    assert PACKET_ID in by_id, f"Packet '{PACKET_ID}' not found in packets.yaml"
+    assert PACKET_ID in by_id, f"Packet '{PACKET_ID}' not found in scenario packets"
     return by_id[PACKET_ID]
 
 

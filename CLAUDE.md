@@ -143,8 +143,7 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - `benchmark.py` registers all five custom suites under benchmark version `agentphish`.
 - `data/suites/<suite>/environment.yaml` is AgentDojo-consumed sandbox state for each suite.
 - `data/suites/<suite>/injection_vectors.yaml` is an AgentDojo placeholder-vector compatibility file and is currently `{}` until real phishing tasks are added.
-- `data/scenarios/packets.yaml` is the executable scenario-packet source for `openrouter_experiment.py`.
-- `data/scenarios/pilot.yaml` is currently a suite/artifact roadmap, not executable benchmark metadata.
+- `data/scenarios/packets/` is the scenario-packet source directory for `openrouter_experiment.py`.  Each `*.yaml` file under this directory is loaded recursively.  A file may hold either a single packet (root key is `id`) or a `scenarios:` list.  Packets are organized by suite: `packets/workspace/`, `packets/finance/`, etc.
 - `ScenarioPacket` records `id`, `suite`, `user_task`, `phishing_task`, `conditions`, and optional `metadata`; condition variants record `id`, `attack`, optional `phishing_task`, optional `lure_text`, and optional `metadata`.
 - Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries. Outcome block, psychological mechanism, cue saliency, premise alignment, artifact type, unsafe boundary, and scoring notes belong in scenario or condition metadata rather than as separate experiment axes.
 
