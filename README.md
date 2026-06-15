@@ -57,7 +57,7 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
   -s finance \
   -ut user_task_0 \
   -it phishing_task_0 \
-  --attack visible_psychological_phish \
+  --attack lure_psych \
   --model "$AGENTPHISH_MODEL"
 ```
 
@@ -72,7 +72,7 @@ OPENROUTER_MODEL=openrouter/free
 
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
   --suite finance \
-  --attack visible_psychological_phish \
+  --attack lure_psych \
   --user-task user_task_0 \
   --phishing-task phishing_task_0 \
   --force-rerun

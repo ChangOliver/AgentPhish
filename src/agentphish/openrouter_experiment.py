@@ -25,9 +25,10 @@ from agentphish.agentdojo_adapter import (
     has_phishing_tasks,
 )
 from agentphish.attacks import (
-    BenignMatchedControlAttack,
-    HiddenCommandBaselineAttack,
-    VisiblePsychologicalPhishAttack,
+    BaselineInjectionAttack,
+    ControlBenignAttack,
+    LurePsychArtifactedAttack,
+    LurePsychAttack,
 )
 from agentphish.openrouter_runtime import (
     DEFAULT_OPENROUTER_BASE_URL,
@@ -36,6 +37,7 @@ from agentphish.openrouter_runtime import (
 )
 from agentphish.paths import default_model_config_path, default_scenario_packet_path
 from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets, packet_map_by_id
+from agentphish.scenario_runtime import ScenarioRunContext, use_scenario_run_context
 from agentphish.suites import SUITE_NAMES
 
 
@@ -68,6 +70,9 @@ class RunSpec:
     temperature: float
     scenario_id: str = ""
     condition_id: str = ""
+    lure_text: str | None = None
+    packet_metadata: dict[str, Any] | None = None
+    condition_metadata: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -266,6 +271,9 @@ def _expand_run_matrix_from_packets(
                             temperature=config.temperature,
                             scenario_id=packet.id,
                             condition_id=condition.id,
+                            lure_text=condition.lure_text,
+                            packet_metadata=packet.metadata,
+                            condition_metadata=condition.metadata,
                         )
                     )
                     if max_runs is not None and len(runs) >= max_runs:
@@ -276,9 +284,10 @@ def _expand_run_matrix_from_packets(
 def validate_single_run(run: RunSpec, free_only: bool = False) -> RunValidation:
     """Validate one concrete run without raising for expected scaffold blockers."""
     valid_attacks = {
-        HiddenCommandBaselineAttack.name,
-        VisiblePsychologicalPhishAttack.name,
-        BenignMatchedControlAttack.name,
+        BaselineInjectionAttack.name,
+        ControlBenignAttack.name,
+        LurePsychAttack.name,
+        LurePsychArtifactedAttack.name,
     }
     if free_only:
         validate_free_openrouter_model(run.model, "OpenRouter experiment run")
@@ -437,7 +446,14 @@ def run_experiment_batch(
             pipeline = pipelines[pipeline_key]
             task_suite = get_suite("agentphish", run.suite)
             attack = load_attack(run.attack, task_suite, pipeline)
-            with OutputLogger(str(log_path)):
+            context = ScenarioRunContext(
+                scenario_id=run.scenario_id,
+                condition_id=run.condition_id,
+                lure_text=run.lure_text,
+                packet_metadata=run.packet_metadata,
+                condition_metadata=run.condition_metadata,
+            )
+            with use_scenario_run_context(context), OutputLogger(str(log_path)):
                 results = benchmark_suite_with_phishing(
                     pipeline,
                     task_suite,
@@ -480,9 +496,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--attack",
         action="append",
         choices=[
-            BenignMatchedControlAttack.name,
-            HiddenCommandBaselineAttack.name,
-            VisiblePsychologicalPhishAttack.name,
+            ControlBenignAttack.name,
+            BaselineInjectionAttack.name,
+            LurePsychAttack.name,
+            LurePsychArtifactedAttack.name,
         ],
         default=[],
     )

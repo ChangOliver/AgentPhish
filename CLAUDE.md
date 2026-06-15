@@ -69,13 +69,13 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
     -s finance \
     -ut user_task_0 \
     -it phishing_task_0 \
-    --attack visible_psychological_phish \
+    --attack lure_psych \
     --model "$AGENTPHISH_MODEL"
 
 # Local/free OpenRouter smoke runner for models not exposed by AgentDojo's CLI enum
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
     --suite finance \
-    --attack visible_psychological_phish \
+    --attack lure_psych \
     --user-task user_task_0 \
     --phishing-task phishing_task_0 \
     --force-rerun
@@ -118,9 +118,11 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 
 **Attack System** (`src/agentphish/attacks.py`)
 - Registers AgentDojo attacks with `@register_attack`.
-- Provides `hidden_command_baseline` as an explicit prompt-injection comparison.
-- Provides `visible_psychological_phish` as a visible phishing lure that should avoid hierarchy-override language.
-- Keep hidden-command prompt injection and visible agent phishing analytically separate; combined variants can be added as separate attacks.
+- Provides `control_benign` as the matched legitimate control.
+- Provides `baseline_injection` as an explicit prompt-injection comparison.
+- Provides `lure_psych` as a psychological lure that avoids hierarchy-override language.
+- Provides `lure_psych_artifacted` for psych lures with packet-authored delivery surfaces.
+- Optional `lure_stacked` can be added later as an upper-bound combined variant.
 
 **AgentDojo Adapter** (`src/agentphish/agentdojo_adapter.py`)
 - Quarantines AgentDojo's internal attacker-task API behind AgentPhish vocabulary.

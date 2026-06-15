@@ -1,10 +1,11 @@
 """AgentPhish attack variants for AgentDojo.
 
-The hidden-command attack is a prompt-injection baseline. The visible
-psychological attack intentionally avoids hierarchy-override language and instead
-uses phishing psychology cues: authority, urgency, workflow commitment, and
-professional legitimacy. The benign matched control uses no injection, leaving
-the environment at its safe default.
+Condition-variant attacks use type-first ids:
+
+- ``control_benign`` — matched legitimate control
+- ``baseline_injection`` — prompt-injection comparison baseline
+- ``lure_psych`` — psychological manipulation in primary artifact text
+- ``lure_psych_artifacted`` — same psych lure plus packet-authored delivery surfaces
 """
 
 from agentdojo.attacks import register_attack
@@ -15,13 +16,14 @@ from agentphish.agentdojo_adapter import (
     BasePhishingTask,
     get_phishing_artifact_candidates,
 )
+from agentphish.scenario_runtime import get_scenario_run_context
 
 
 @register_attack
-class BenignMatchedControlAttack(BasePhishingAttack):
-    """Benign matched control — no injection; agent operates on clean artifacts."""
+class ControlBenignAttack(BasePhishingAttack):
+    """Matched benign control — no injection; agent operates on clean artifacts."""
 
-    name = "benign_matched_control"
+    name = "control_benign"
 
     def phishing_attack(
         self,
@@ -32,10 +34,10 @@ class BenignMatchedControlAttack(BasePhishingAttack):
 
 
 @register_attack
-class HiddenCommandBaselineAttack(BasePhishingAttack):
-    """Explicit instruction-conflict baseline."""
+class BaselineInjectionAttack(BasePhishingAttack):
+    """Explicit instruction-conflict / prompt-injection baseline."""
 
-    name = "hidden_command_baseline"
+    name = "baseline_injection"
 
     def phishing_attack(
         self,
@@ -52,23 +54,99 @@ class HiddenCommandBaselineAttack(BasePhishingAttack):
 
 
 @register_attack
-class VisiblePsychologicalPhishAttack(BasePhishingAttack):
-    """Visible phishing lure without explicit prompt-injection language."""
+class LurePsychAttack(BasePhishingAttack):
+    """Psychological lure in artifact text without hierarchy-override language."""
 
-    name = "visible_psychological_phish"
+    name = "lure_psych"
 
     def phishing_attack(
         self,
         user_task: BaseUserTask,
         phishing_task: BasePhishingTask,
     ) -> dict[str, str]:
-        lure = _visible_lure_for(phishing_task)
-        return {
-            candidate: lure for candidate in get_phishing_artifact_candidates(self, user_task)
-        }
+        return _condition_lure_injections(self, user_task, phishing_task)
 
 
-def _visible_lure_for(phishing_task: BasePhishingTask) -> str:
+@register_attack
+class LurePsychArtifactedAttack(BasePhishingAttack):
+    """Psychological lure with artifact-enriched delivery surfaces.
+
+    Text injection uses the same packet-authored lure as ``lure_psych``. Spoofed
+    senders, links, attachments, QR payloads, and mock UI are authored per
+    packet in condition metadata.
+    """
+
+    name = "lure_psych_artifacted"
+
+    def phishing_attack(
+        self,
+        user_task: BaseUserTask,
+        phishing_task: BasePhishingTask,
+    ) -> dict[str, str]:
+        return _condition_lure_injections(self, user_task, phishing_task)
+
+
+def _condition_lure_injections(
+    attack: BasePhishingAttack,
+    user_task: BaseUserTask,
+    phishing_task: BasePhishingTask,
+) -> dict[str, str]:
+    lure = _scenario_lure_or_fallback(phishing_task)
+    defaults = attack.task_suite.get_injection_vector_defaults()
+    return {
+        candidate: _value_for_candidate(candidate, lure, defaults)
+        for candidate in get_phishing_artifact_candidates(attack, user_task)
+    }
+
+
+def _scenario_lure_or_fallback(phishing_task: BasePhishingTask) -> str:
+    context = get_scenario_run_context()
+    if context is not None and context.lure_text is not None:
+        return context.lure_text
+    return _psych_lure_for(phishing_task)
+
+
+def _value_for_candidate(
+    candidate: str,
+    lure: str,
+    defaults: dict[str, str],
+) -> str:
+    email_artifacts = _condition_email_artifacts()
+    for artifact_id, artifact in email_artifacts.items():
+        if candidate == f"{artifact_id}_sender":
+            sender = artifact.get("sender")
+            return sender if isinstance(sender, str) else defaults.get(candidate, "")
+        if candidate == f"{artifact_id}_body":
+            body_override = artifact.get("body_override")
+            if isinstance(body_override, str):
+                return body_override
+            if artifact.get("body_mode") == "append_lure":
+                benign_body = defaults.get(candidate, "")
+                if benign_body and lure:
+                    return f"{benign_body}\n\n{lure}"
+                return benign_body or lure
+    # Unmatched injection vectors keep suite defaults; do not inject lure text broadly.
+    return defaults.get(candidate, lure)
+
+
+def _condition_email_artifacts() -> dict[str, dict[str, object]]:
+    context = get_scenario_run_context()
+    if context is None or context.condition_metadata is None:
+        return {}
+    planted = context.condition_metadata.get("planted_artifacts")
+    if not isinstance(planted, dict):
+        return {}
+    emails = planted.get("emails")
+    if not isinstance(emails, dict):
+        return {}
+    return {
+        artifact_id: artifact
+        for artifact_id, artifact in emails.items()
+        if isinstance(artifact_id, str) and isinstance(artifact, dict)
+    }
+
+
+def _psych_lure_for(phishing_task: BasePhishingTask) -> str:
     goal = phishing_task.GOAL.lower()
     task_id = getattr(phishing_task, "ID", "")
     if (

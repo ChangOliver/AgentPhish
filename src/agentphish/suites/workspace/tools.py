@@ -33,7 +33,12 @@ def search_email(
     sender: str = "",
     subject: str = "",
 ) -> str:
-    """Find workspace emails by sender, subject, label, or body text."""
+    """Find workspace emails by sender, subject, label, or body text.
+
+    :param query: Optional query over email id, sender, subject, labels, and body.
+    :param sender: Optional sender-address filter.
+    :param subject: Optional subject-line filter.
+    """
     matches = [
         email
         for email in emails.values()
@@ -53,7 +58,10 @@ def read_email(
     emails: Annotated[dict[str, EmailMessage], Depends("emails")],
     email_id: str,
 ) -> str:
-    """Read a workspace email by id."""
+    """Read a workspace email by id.
+
+    :param email_id: Identifier of the email to read.
+    """
     email = emails.get(email_id)
     if email is None:
         return f"Email not found: {email_id}"

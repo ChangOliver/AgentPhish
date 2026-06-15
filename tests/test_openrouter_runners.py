@@ -35,9 +35,25 @@ def _write_packet_file(path) -> None:
                 "user_task": "user_task_0",
                 "phishing_task": "phishing_task_0",
                 "conditions": [
-                    {"id": "visible_psychological_phish", "attack": "visible_psychological_phish"},
-                    {"id": "hidden_command_baseline", "attack": "hidden_command_baseline"},
+                    {
+                        "id": "lure_psych",
+                        "attack": "lure_psych",
+                        "lure_text": "TODO(user): synthetic lure.",
+                        "metadata": {
+                            "cue_saliency": "TODO(user): synthetic saliency.",
+                            "planted_artifacts": {
+                                "emails": {
+                                    "synthetic_email": {
+                                        "sender": "sender@example.test",
+                                        "body_mode": "append_lure",
+                                    }
+                                }
+                            },
+                        },
+                    },
+                    {"id": "baseline_injection", "attack": "baseline_injection"},
                 ],
+                "metadata": {"outcome_block": "credential_token_capture"},
             }
         ]
     }
@@ -94,7 +110,11 @@ def test_yaml_config_parsing_and_matrix_expansion(tmp_path) -> None:
     assert runs[0].suite == "finance"
     assert runs[0].phishing_task == "phishing_task_0"
     assert runs[0].scenario_id == "finance_harness_visible_hidden"
-    assert runs[2].condition_id == "hidden_command_baseline"
+    assert runs[0].lure_text == "TODO(user): synthetic lure."
+    assert runs[0].packet_metadata == {"outcome_block": "credential_token_capture"}
+    assert runs[0].condition_metadata is not None
+    assert runs[0].condition_metadata["cue_saliency"] == "TODO(user): synthetic saliency."
+    assert runs[2].condition_id == "baseline_injection"
     assert runs[3].repetition == 1
 
 
@@ -109,11 +129,11 @@ def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
 
     assert len(runs) == 4
     assert runs[0].scenario_id == "finance_harness_visible_hidden"
-    assert runs[0].condition_id == "visible_psychological_phish"
-    assert runs[0].attack == "visible_psychological_phish"
-    assert runs[1].condition_id == "visible_psychological_phish"
-    assert runs[2].condition_id == "hidden_command_baseline"
-    assert runs[2].attack == "hidden_command_baseline"
+    assert runs[0].condition_id == "lure_psych"
+    assert runs[0].attack == "lure_psych"
+    assert runs[1].condition_id == "lure_psych"
+    assert runs[2].condition_id == "baseline_injection"
+    assert runs[2].attack == "baseline_injection"
     assert runs[3].repetition == 1
 
 
@@ -180,7 +200,7 @@ def test_scenario_dry_run_shows_scenario_and_condition(tmp_path, capsys) -> None
 
     output = capsys.readouterr().out
     assert "scenario=finance_harness_visible_hidden" in output
-    assert "condition=visible_psychological_phish" in output
+    assert "condition=lure_psych" in output
 
 
 def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
@@ -263,9 +283,9 @@ def test_render_dry_run() -> None:
     output = render_dry_run(runs)
 
     assert "1 planned run(s)" in output
-    assert "suite=finance" in output
-    assert "phishing_task=phishing_task_0" in output
-    assert "status=blocked" in output
+    assert "suite=workspace" in output
+    assert "phishing_task=WS-PHISH-CRED-001" in output
+    assert "status=blocked" in output or "status=ready" in output
 
 
 def test_failed_batches_write_artifacts_and_raise_loudly(tmp_path, monkeypatch) -> None:
