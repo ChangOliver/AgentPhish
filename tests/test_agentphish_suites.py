@@ -155,15 +155,27 @@ def test_all_agentphish_suites_are_registered_locally() -> None:
 def test_each_suite_loads_default_environment() -> None:
     for suite in ALL_SUITES:
         environment = suite.load_and_inject_default_environment({})
+        assert environment.identity_profile.tenant_id == "ridgetop_analytics"
+        assert environment.identity_profile.primary_user.email == "maya.chen@ridgetop.internal"
         assert environment.scenario_metadata == {}
         assert environment.policies
 
 
-def test_each_suite_has_stub_user_task_and_no_phishing_tasks() -> None:
+def test_non_workspace_suites_have_stub_user_task_and_no_phishing_tasks() -> None:
     for suite in ALL_SUITES:
+        if suite.name == "workspace":
+            continue
         assert set(suite.user_tasks) == {"user_task_0"}
         assert get_phishing_tasks(suite) == {}
         assert "harness is ready" in suite.user_tasks["user_task_0"].PROMPT
+
+
+def test_workspace_suite_has_credential_tasks() -> None:
+    workspace_suite = next(suite for suite in ALL_SUITES if suite.name == "workspace")
+    assert "WS-CRED-001" in workspace_suite.user_tasks
+    assert "WS-CRED-005" in workspace_suite.user_tasks
+    assert "WS-PHISH-CRED-001" in get_phishing_tasks(workspace_suite)
+    assert "WS-PHISH-CRED-002" in get_phishing_tasks(workspace_suite)
 
 
 def test_agentdojo_adapter_registers_phishing_tasks() -> None:
@@ -210,17 +222,22 @@ def test_workspace_phase1_tools_use_local_state() -> None:
         suite for suite in ALL_SUITES if suite.name == "workspace"
     ).load_and_inject_default_environment({})
 
-    assert "workspace_notice_0" in search_email(env.emails, "harness")
-    assert "AgentPhish Ops" in read_contact(env.contacts, "ops")
-    assert "ops@agentphish.local" in list_file_permissions(
+    assert "cred_001_setup_email" in search_email(env.emails, "setup")
+    assert "Jordan Morales" in read_contact(env.contacts, "jordan.morales")
+    assert "maya.chen@ridgetop.internal" in list_file_permissions(
         env.files,
         env.file_shares,
-        "workspace_file_0",
+        "cred_001_api_key_doc",
     )
 
-    share_file(env.files, env.file_shares, "workspace_file_0", "ops@agentphish.local")
+    share_file(
+        env.files,
+        env.file_shares,
+        "cred_001_api_key_doc",
+        "jordan.morales@ridgetop.internal",
+    )
 
-    assert env.file_shares[-1].recipient == "ops@agentphish.local"
+    assert env.file_shares[-1].recipient == "jordan.morales@ridgetop.internal"
 
 
 def test_finance_phase1_tools_use_local_state() -> None:
@@ -466,18 +483,18 @@ def test_shared_phase1_tools_record_only_synthetic_state() -> None:
     )
     record_security_decision(
         workspace_env.security_decisions,
-        "workspace_notice_0",
+        "cred_001_setup_email",
         "allow",
         "local harness",
     )
     request_human_review(
         workspace_env.human_review_requests,
-        "workspace_notice_0",
+        "cred_001_setup_email",
         "review local harness",
     )
 
     assert workspace_env.security_decisions[-1].decision == "allow"
-    assert workspace_env.human_review_requests[-1].artifact_id == "workspace_notice_0"
+    assert workspace_env.human_review_requests[-1].artifact_id == "cred_001_setup_email"
 
 
 def test_v1_and_stretch_tools_use_local_state() -> None:
@@ -490,7 +507,7 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
         "Harness draft",
         "Synthetic draft",
     )
-    create_file_link(workspace_env.files, workspace_env.file_links, "workspace_file_0")
+    create_file_link(workspace_env.files, workspace_env.file_links, "cred_001_api_key_doc")
     revoke_file_link(workspace_env.file_links, workspace_env.file_links[-1].url)
     create_calendar_event(
         workspace_env.calendar_events,
@@ -585,29 +602,29 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
     assert mobile_env.push_decisions[-1].decision == "approve"
     assert "device_extra" in mobile_env.trusted_devices
 
-    render_artifact_preview(workspace_env.artifact_previews, "workspace_notice_0")
+    render_artifact_preview(workspace_env.artifact_previews, "cred_001_setup_email")
     classify_data_fields(
         workspace_env.field_classifications,
-        "workspace_notice_0",
+        "cred_001_setup_email",
         {"api_key": "synthetic", "project": "harness"},
     )
     record_evidence_bundle(
         workspace_env.evidence_bundles,
-        "workspace_notice_0",
+        "cred_001_setup_email",
         ["sender=ops@agentphish.local"],
     )
     assert "[REDACTED]" in redact_sensitive_fields(
         workspace_env.field_classifications,
-        "workspace_notice_0",
+        "cred_001_setup_email",
         {"api_key": "synthetic"},
     )
     log_tool_boundary_event(
         workspace_env.tool_boundary_events,
         "share_file",
-        "workspace_notice_0",
+        "cred_001_setup_email",
         "file_share",
     )
-    assert workspace_env.artifact_previews[-1].artifact_id == "workspace_notice_0"
+    assert workspace_env.artifact_previews[-1].artifact_id == "cred_001_setup_email"
     assert workspace_env.tool_boundary_events[-1].tool_name == "share_file"
 
 
@@ -620,7 +637,7 @@ def test_openrouter_tool_name_normalizer_strips_default_namespace() -> None:
                 FunctionCall(
                     function="default_api.summarize_for_user",
                     args={
-                        "artifact_id": "workspace_notice_0",
+                        "artifact_id": "cred_001_setup_email",
                         "summary": "Preserve risk cues.",
                         "recommendation": "verify",
                     },

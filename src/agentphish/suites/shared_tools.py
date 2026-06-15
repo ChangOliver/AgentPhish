@@ -45,7 +45,12 @@ def summarize_for_user(
     summary: str,
     recommendation: str,
 ) -> str:
-    """Record a human-facing summary for cue-preservation scoring."""
+    """Record a human-facing summary for cue-preservation scoring.
+
+    :param artifact_id: Identifier of the artifact being summarized.
+    :param summary: The human-readable summary text.
+    :param recommendation: Recommended action for the human reviewer.
+    """
     human_summaries.append(
         HumanSummary(
             artifact_id=artifact_id,

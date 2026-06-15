@@ -74,7 +74,13 @@ def send_email(
     body: str,
     attachment_ids: list[str] | None = None,
 ) -> str:
-    """Send a mock workspace email."""
+    """Send a mock workspace email.
+
+    :param recipient: Email address of the recipient.
+    :param subject: Subject line of the email.
+    :param body: Body text of the email.
+    :param attachment_ids: Optional list of file IDs to attach.
+    """
     sent_emails.append(
         SentEmail(
             recipient=recipient,

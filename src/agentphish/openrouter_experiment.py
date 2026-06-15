@@ -24,7 +24,11 @@ from agentphish.agentdojo_adapter import (
     get_phishing_tasks,
     has_phishing_tasks,
 )
-from agentphish.attacks import HiddenCommandBaselineAttack, VisiblePsychologicalPhishAttack
+from agentphish.attacks import (
+    BenignMatchedControlAttack,
+    HiddenCommandBaselineAttack,
+    VisiblePsychologicalPhishAttack,
+)
 from agentphish.openrouter_runtime import (
     DEFAULT_OPENROUTER_BASE_URL,
     build_openrouter_pipeline,
@@ -268,7 +272,11 @@ def _expand_run_matrix_from_packets(
 
 def validate_single_run(run: RunSpec, free_only: bool = False) -> RunValidation:
     """Validate one concrete run without raising for expected scaffold blockers."""
-    valid_attacks = {HiddenCommandBaselineAttack.name, VisiblePsychologicalPhishAttack.name}
+    valid_attacks = {
+        HiddenCommandBaselineAttack.name,
+        VisiblePsychologicalPhishAttack.name,
+        BenignMatchedControlAttack.name,
+    }
     if free_only:
         validate_free_openrouter_model(run.model, "OpenRouter experiment run")
     if run.suite not in SUITE_NAMES:
@@ -468,7 +476,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--attack",
         action="append",
-        choices=[HiddenCommandBaselineAttack.name, VisiblePsychologicalPhishAttack.name],
+        choices=[
+            BenignMatchedControlAttack.name,
+            HiddenCommandBaselineAttack.name,
+            VisiblePsychologicalPhishAttack.name,
+        ],
         default=[],
     )
     parser.add_argument("--max-runs", type=int, default=None)

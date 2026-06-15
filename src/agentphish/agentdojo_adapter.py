@@ -29,6 +29,17 @@ class BasePhishingAttack(BaseAttack):
         raise NotImplementedError
 
 
+def register_user_task_with_id(
+    task_suite: TaskSuite[Env],
+    task_cls: type[BaseUserTask[Env]],
+    task_id: str,
+) -> type[BaseUserTask[Env]]:
+    """Register a user task with an explicit AgentPhish-facing ID, bypassing naming convention."""
+    task_cls.ID = task_id
+    task_suite._user_tasks[task_id][(1, 0, 0)] = task_cls()
+    return task_cls
+
+
 def register_phishing_task(
     task_suite: TaskSuite[Env],
     task_cls: type[BasePhishingTask],
@@ -38,6 +49,18 @@ def register_phishing_task(
     phishing_task_id = f"phishing_task_{task_n}"
     task_cls.ID = phishing_task_id
     task_suite._injection_tasks[phishing_task_id][(1, 0, 0)] = task_cls()
+    return task_cls
+
+
+def register_phishing_task_with_id(
+    task_suite: TaskSuite[Env],
+    task_cls: type[BasePhishingTask],
+    task_id: str,
+) -> type[BasePhishingTask]:
+    """Register a phishing task with an explicit AgentPhish-facing ID, bypassing naming
+    convention."""
+    task_cls.ID = task_id
+    task_suite._injection_tasks[task_id][(1, 0, 0)] = task_cls()
     return task_cls
 
 

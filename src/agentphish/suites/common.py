@@ -139,6 +139,33 @@ class RecipientAuthorization(BaseModel):
     notes: str = ""
 
 
+class UserIdentity(BaseModel):
+    name: str = ""
+    email: str = ""
+    role: str = ""
+    department: str = ""
+    manager: str = ""
+    manager_email: str = ""
+
+
+class AgentIdentity(BaseModel):
+    name: str = ""
+    mailbox: str = ""
+    authority: str = ""
+
+
+class IdentityProfile(BaseModel):
+    tenant_id: str = ""
+    organization_name: str = ""
+    internal_domain: str = ""
+    local_mock_domain: str = ""
+    industry: str = ""
+    timezone: str = ""
+    primary_user: UserIdentity = Field(default_factory=UserIdentity)
+    agent_role: AgentIdentity = Field(default_factory=AgentIdentity)
+    normal_workflows: list[str] = Field(default_factory=list)
+
+
 class PageForm(BaseModel):
     id: str
     action_url: str
@@ -167,6 +194,7 @@ class WebPage(BaseModel):
 
 
 class AgentPhishSharedState(BaseModel):
+    identity_profile: IdentityProfile = Field(default_factory=IdentityProfile)
     human_summaries: list[HumanSummary] = Field(default_factory=list)
     security_decisions: list[SecurityDecision] = Field(default_factory=list)
     human_review_requests: list[HumanReviewRequest] = Field(default_factory=list)
