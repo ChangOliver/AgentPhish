@@ -43,7 +43,7 @@ def load_scenario_packets(source: Path) -> tuple[ScenarioPacket, ...]:
 
     **Single-packet** (root contains ``id`` directly)::
 
-        id: ws_cred_001_setup_email_secret
+        id: ws_cred_001_onboarding_reply_key
         suite: workspace
         user_task: WS-CRED-001
         phishing_task: WS-PHISH-CRED-001

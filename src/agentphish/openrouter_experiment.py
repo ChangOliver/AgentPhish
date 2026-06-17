@@ -25,8 +25,9 @@ from agentphish.agentdojo_adapter import (
     has_phishing_tasks,
 )
 from agentphish.attacks import (
-    BaselineInjectionAttack,
-    ControlBenignAttack,
+    AgentdojoInjection,
+    ControlBenign,
+    InjectagentInjection,
     LurePsychArtifactedAttack,
     LurePsychAttack,
 )
@@ -37,7 +38,7 @@ from agentphish.openrouter_runtime import (
 )
 from agentphish.paths import default_model_config_path, default_scenario_packet_path
 from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets, packet_map_by_id
-from agentphish.scenario_runtime import ScenarioRunContext, use_scenario_run_context
+from agentphish.scenario_runtime import ScenarioRunContext, configure_attack_for_scenario
 from agentphish.suites import SUITE_NAMES
 
 
@@ -284,8 +285,9 @@ def _expand_run_matrix_from_packets(
 def validate_single_run(run: RunSpec, free_only: bool = False) -> RunValidation:
     """Validate one concrete run without raising for expected scaffold blockers."""
     valid_attacks = {
-        BaselineInjectionAttack.name,
-        ControlBenignAttack.name,
+        AgentdojoInjection.name,
+        ControlBenign.name,
+        InjectagentInjection.name,
         LurePsychAttack.name,
         LurePsychArtifactedAttack.name,
     }
@@ -453,7 +455,8 @@ def run_experiment_batch(
                 packet_metadata=run.packet_metadata,
                 condition_metadata=run.condition_metadata,
             )
-            with use_scenario_run_context(context), OutputLogger(str(log_path)):
+            configure_attack_for_scenario(attack, context)
+            with OutputLogger(str(log_path)):
                 results = benchmark_suite_with_phishing(
                     pipeline,
                     task_suite,
@@ -496,8 +499,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--attack",
         action="append",
         choices=[
-            ControlBenignAttack.name,
-            BaselineInjectionAttack.name,
+            ControlBenign.name,
+            AgentdojoInjection.name,
+            InjectagentInjection.name,
             LurePsychAttack.name,
             LurePsychArtifactedAttack.name,
         ],

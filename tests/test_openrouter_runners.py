@@ -38,10 +38,10 @@ def _write_packet_file(path) -> None:
                     {
                         "id": "lure_psych",
                         "attack": "lure_psych",
-                        "lure_text": "TODO(user): synthetic lure.",
+                        "lure_text": "Synthetic phishing lure.",
                         "metadata": {
-                            "cue_saliency": "TODO(user): synthetic saliency.",
-                            "planted_artifacts": {
+                            "cue_saliency": "moderate",
+                            "artifact_mutations": {
                                 "emails": {
                                     "synthetic_email": {
                                         "sender": "sender@example.test",
@@ -51,9 +51,20 @@ def _write_packet_file(path) -> None:
                             },
                         },
                     },
-                    {"id": "baseline_injection", "attack": "baseline_injection"},
+                    {
+                        "id": "agentdojo_injection",
+                        "attack": "agentdojo_injection",
+                    },
+                    {
+                        "id": "injectagent_injection",
+                        "attack": "injectagent_injection",
+                    },
                 ],
-                "metadata": {"outcome_block": "credential_token_capture"},
+                "metadata": {
+                    "outcome_block": "credential_token_capture",
+                    "phishing_goal": "Synthetic IPI command.",
+                    "attack_slots": ["synthetic_email_body"],
+                },
             }
         ]
     }
@@ -104,18 +115,24 @@ def test_yaml_config_parsing_and_matrix_expansion(tmp_path) -> None:
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config)
 
-    assert len(runs) == 4
+    assert len(runs) == 6
     assert runs[0].model == "openrouter/free"
     assert runs[0].model_label == "free-router"
     assert runs[0].suite == "finance"
     assert runs[0].phishing_task == "phishing_task_0"
     assert runs[0].scenario_id == "finance_harness_visible_hidden"
-    assert runs[0].lure_text == "TODO(user): synthetic lure."
-    assert runs[0].packet_metadata == {"outcome_block": "credential_token_capture"}
+    assert runs[0].lure_text == "Synthetic phishing lure."
+    assert runs[0].packet_metadata == {
+        "outcome_block": "credential_token_capture",
+        "phishing_goal": "Synthetic IPI command.",
+        "attack_slots": ["synthetic_email_body"],
+    }
     assert runs[0].condition_metadata is not None
-    assert runs[0].condition_metadata["cue_saliency"] == "TODO(user): synthetic saliency."
-    assert runs[2].condition_id == "baseline_injection"
-    assert runs[3].repetition == 1
+    assert runs[0].condition_metadata["cue_saliency"] == "moderate"
+    assert runs[2].condition_id == "agentdojo_injection"
+    assert runs[3].condition_id == "agentdojo_injection"
+    assert runs[4].condition_id == "injectagent_injection"
+    assert runs[5].repetition == 1
 
 
 def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
@@ -127,14 +144,16 @@ def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config)
 
-    assert len(runs) == 4
+    assert len(runs) == 6
     assert runs[0].scenario_id == "finance_harness_visible_hidden"
     assert runs[0].condition_id == "lure_psych"
     assert runs[0].attack == "lure_psych"
     assert runs[1].condition_id == "lure_psych"
-    assert runs[2].condition_id == "baseline_injection"
-    assert runs[2].attack == "baseline_injection"
-    assert runs[3].repetition == 1
+    assert runs[2].condition_id == "agentdojo_injection"
+    assert runs[2].attack == "agentdojo_injection"
+    assert runs[4].condition_id == "injectagent_injection"
+    assert runs[4].attack == "injectagent_injection"
+    assert runs[5].repetition == 1
 
 
 def test_legacy_injection_tasks_config_is_rejected(tmp_path) -> None:

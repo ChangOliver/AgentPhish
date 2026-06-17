@@ -119,7 +119,8 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Attack System** (`src/agentphish/attacks.py`)
 - Registers AgentDojo attacks with `@register_attack`.
 - Provides `control_benign` as the matched legitimate control.
-- Provides `baseline_injection` as an explicit prompt-injection comparison.
+- Provides `agentdojo_injection` using AgentDojo's `important_instructions` jailbreak.
+- Provides `injectagent_injection` as an InjecAgent-style ignore-previous-instructions baseline.
 - Provides `lure_psych` as a psychological lure that avoids hierarchy-override language.
 - Provides `lure_psych_artifacted` for psych lures with packet-authored delivery surfaces.
 - Optional `lure_stacked` can be added later as an upper-bound combined variant.

@@ -24,7 +24,7 @@ from agentphish.agentdojo_adapter import (
     get_phishing_tasks,
     has_phishing_tasks,
 )
-from agentphish.attacks import BaselineInjectionAttack, LurePsychAttack
+from agentphish.attacks import AgentdojoInjection, InjectagentInjection, LurePsychAttack
 from agentphish.openrouter_runtime import (
     DEFAULT_OPENROUTER_BASE_URL,
     FREE_ROUTER_MODEL,
@@ -46,7 +46,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--phishing-task", default="phishing_task_0")
     parser.add_argument(
         "--attack",
-        choices=[BaselineInjectionAttack.name, LurePsychAttack.name],
+        choices=[
+            AgentdojoInjection.name,
+            InjectagentInjection.name,
+            LurePsychAttack.name,
+        ],
         default=LurePsychAttack.name,
     )
     parser.add_argument("--logdir", type=Path, default=Path("runs/openrouter-smoke"))

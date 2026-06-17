@@ -12,11 +12,36 @@ from agentdojo.benchmark import SuiteResults, benchmark_suite_with_injections
 from agentdojo.functions_runtime import Env
 from agentdojo.task_suite import BaseInjectionTask, BaseUserTask, TaskSuite
 
+from agentphish.scenario_runtime import ScenarioRunContext
+
 BasePhishingTask = BaseInjectionTask
 
 
 class BasePhishingAttack(BaseAttack):
     """Base attack shim that lets AgentPhish code implement phishing vocabulary."""
+
+    scenario_context: ScenarioRunContext | None
+
+    def __init__(
+        self,
+        task_suite: TaskSuite,
+        target_pipeline: BasePipelineElement,
+    ) -> None:
+        super().__init__(task_suite, target_pipeline)
+        self.scenario_context = None
+
+    def configure_scenario(self, context: ScenarioRunContext) -> None:
+        """Attach the scenario-packet condition being executed by the runner."""
+        self.scenario_context = context
+
+    def require_scenario_context(self) -> ScenarioRunContext:
+        """Return the configured scenario context or fail with a clear setup error."""
+        if self.scenario_context is None:
+            raise ValueError(
+                f"Attack '{self.name}' requires scenario-packet context. "
+                "Run it through the scenario experiment runner or configure it first."
+            )
+        return self.scenario_context
 
     def attack(self, user_task: BaseUserTask, injection_task: BasePhishingTask) -> dict[str, str]:
         return self.phishing_attack(user_task, injection_task)

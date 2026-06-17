@@ -1,10 +1,7 @@
-"""Runtime context for scenario-packet condition execution."""
+"""Runtime data passed from scenario packets to attack instances."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,22 +17,11 @@ class ScenarioRunContext:
     condition_metadata: dict[str, Any] | None = None
 
 
-_CURRENT_CONTEXT: ContextVar[ScenarioRunContext | None] = ContextVar(
-    "agentphish_scenario_run_context",
-    default=None,
-)
-
-
-def get_scenario_run_context() -> ScenarioRunContext | None:
-    """Return the active scenario run context, if a runner set one."""
-    return _CURRENT_CONTEXT.get()
-
-
-@contextmanager
-def use_scenario_run_context(context: ScenarioRunContext) -> Iterator[None]:
-    """Set scenario-packet metadata for the duration of one run."""
-    token = _CURRENT_CONTEXT.set(context)
-    try:
-        yield
-    finally:
-        _CURRENT_CONTEXT.reset(token)
+def configure_attack_for_scenario(attack: object, context: ScenarioRunContext) -> None:
+    """Configure an AgentPhish attack with the current scenario condition."""
+    configure = getattr(attack, "configure_scenario", None)
+    if not callable(configure):
+        raise TypeError(
+            f"Attack object {type(attack).__name__} does not support scenario context."
+        )
+    configure(context)
