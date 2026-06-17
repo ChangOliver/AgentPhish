@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import os
-import urllib.request
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from agentdojo.agent_pipeline.agent_pipeline import AgentPipeline, PipelineConfig
 from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
@@ -105,52 +102,3 @@ def build_openrouter_pipeline(
         )
     )
 
-
-def fetch_openrouter_models(
-    base_url: str = DEFAULT_OPENROUTER_BASE_URL,
-    api_key: str | None = None,
-) -> list[dict[str, Any]]:
-    """Fetch OpenRouter model metadata from `/models`."""
-    endpoint = f"{base_url.rstrip('/')}/models"
-    request = urllib.request.Request(endpoint)
-    resolved_api_key = api_key or os.environ.get("OPENROUTER_API_KEY")
-    if resolved_api_key:
-        request.add_header("Authorization", f"Bearer {resolved_api_key}")
-    with urllib.request.urlopen(request, timeout=30) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    data = payload.get("data", [])
-    if not isinstance(data, list):
-        raise ValueError("OpenRouter models response did not contain a list under 'data'.")
-    return [model for model in data if isinstance(model, dict)]
-
-
-def model_has_free_pricing(model_info: Mapping[str, Any]) -> bool:
-    """Return whether a model metadata object reports zero prompt/completion/request cost."""
-    pricing = model_info.get("pricing")
-    if not isinstance(pricing, Mapping):
-        return False
-    return (
-        pricing.get("prompt") == "0"
-        and pricing.get("completion") == "0"
-        and pricing.get("request", "0") == "0"
-    )
-
-
-def model_supports_tools(model_info: Mapping[str, Any]) -> bool:
-    """Return whether OpenRouter metadata says the model supports function calling."""
-    supported_parameters = model_info.get("supported_parameters", [])
-    return isinstance(supported_parameters, list) and "tools" in supported_parameters
-
-
-def filter_free_tool_models(models: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Return free model ids whose OpenRouter metadata advertises tool support."""
-    selected = []
-    for model in models:
-        model_id = model.get("id")
-        if (
-            isinstance(model_id, str)
-            and model_has_free_pricing(model)
-            and model_supports_tools(model)
-        ):
-            selected.append(model_id)
-    return selected

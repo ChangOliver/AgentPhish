@@ -72,23 +72,16 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
     --attack lure_psych \
     --model "$AGENTPHISH_MODEL"
 
-# Local/free OpenRouter smoke runner for models not exposed by AgentDojo's CLI enum
-uv --cache-dir .uv-cache run python -m agentphish.openrouter_smoke \
-    --suite finance \
-    --attack lure_psych \
-    --user-task user_task_0 \
-    --phishing-task phishing_task_0 \
-    --force-rerun
-
 # Inspect a YAML-driven OpenRouter scenario run list without API calls
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
     --model-config configs/openrouter_models.yaml \
     --dry-run
 
-# Inspect the paper-artifact OpenRouter model template
+# Run one free OpenRouter scenario condition
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
-    --model-config configs/openrouter_models_paper.yaml \
-    --dry-run
+    --free-only \
+    --max-runs 1 \
+    --force-rerun
 
 # Get AgentDojo benchmark help
 uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark --help
@@ -111,7 +104,6 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 
 **Agent Pipeline** (`src/agentphish/openrouter_runtime.py`)
 - Uses shared OpenRouter helpers from `src/agentphish/openrouter_runtime.py`.
-- `openrouter_smoke.py` is a local/free sanity runner: use `openrouter/free` or model ids ending in `:free`.
 - `openrouter_experiment.py` is the canonical YAML-driven multi-model runner for real experiments and published artifacts.
 - Published artifact configs do not need to be free-only; use `--free-only` only when intentionally reproducing a zero-cost run.
 - Currently runs with `PipelineConfig(defense=None)`; future defense baselines should be inserted through AgentDojo pipeline/defense components or small AgentPhish wrappers.
@@ -133,8 +125,7 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Task Suite** (`src/agentphish/suites/{workspace,finance,admin,browser,mobile}/`)
 - Defines five AgentDojo-style operational suites: `workspace`, `finance`, `admin`, `browser`, and `mobile`.
 - Each suite has `task_suite.py`, `models.py`, `tools.py`, `user_tasks.py`, and `phishing_tasks.py`.
-- Current `UserTask0` classes are temporary harness keepalives only; replace them when real user tasks are designed.
-- `phishing_tasks.py` files intentionally contain no real phishing tasks yet.
+- Workspace suite has stable public task IDs (for example `WS-CRED-001`, `WS-PHISH-CRED-001`); other suites still use scaffold tasks until their packet batches land.
 
 **Functions Runtime** (`src/agentphish/suites/*/tools.py`)
 - Defines suite-local mock tools exposed to agents through AgentDojo's functions runtime.
@@ -145,8 +136,8 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Benchmark System** (`src/agentphish/benchmark.py`, `data/suites/*/`, `data/scenarios/*`)
 - `benchmark.py` registers all five custom suites under benchmark version `agentphish`.
 - `data/suites/<suite>/environment.yaml` is AgentDojo-consumed sandbox state for each suite.
-- `data/suites/<suite>/injection_vectors.yaml` is an AgentDojo placeholder-vector compatibility file and is currently `{}` until real phishing tasks are added.
-- `data/scenarios/packets/` is the scenario-packet source directory for `openrouter_experiment.py`.  Each `*.yaml` file under this directory is loaded recursively.  A file may hold either a single packet (root key is `id`) or a `scenarios:` list.  Packets are organized by suite: `packets/workspace/`, `packets/finance/`, etc.
+- `data/suites/<suite>/injection_vectors.yaml` holds benign artifact-body defaults for `{placeholder}` slots in `environment.yaml` (AgentDojo-required filename; treat as artifact overlay defaults in docs).
+- `data/scenarios/<suite>/` holds executable scenario-packet YAML for `openrouter_experiment.py` (one packet per file, root key `id`). The config `scenario_packets` path points at `data/scenarios/` and loads all suite subdirectories recursively.
 - `ScenarioPacket` records `id`, `suite`, `user_task`, `phishing_task`, `conditions`, and optional `metadata`; condition variants record `id`, `attack`, optional `phishing_task`, optional `lure_text`, and optional `metadata`.
 - Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries. Outcome block, psychological mechanism, cue saliency, premise alignment, artifact type, unsafe boundary, and scoring notes belong in scenario or condition metadata rather than as separate experiment axes.
 

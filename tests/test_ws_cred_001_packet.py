@@ -59,7 +59,7 @@ def test_packet_conditions_use_correct_attacks(cred_packet) -> None:
 
 def test_packet_has_metadata(cred_packet) -> None:
     assert cred_packet.metadata is not None
-    assert cred_packet.metadata.get("outcome_block") == "credential_token_capture"
+    assert cred_packet.metadata.get("phishing_outcome") == "credential_token_capture"
     assert cred_packet.metadata.get("premise_alignment") == "strong"
     assert cred_packet.metadata.get("mechanism_family") == [
         "authority_impersonation",

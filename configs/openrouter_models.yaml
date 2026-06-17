@@ -3,23 +3,21 @@
 # are available for a particular experiment run (including both free and paid/frontier models),
 # where scenario packets are defined, which scenario IDs to run, repetition count,
 # temperature, output directories, and OpenRouter API base URL.
-# Used by the AgentPhish experiment runner to control which models and settings are used,
-# separate from the paper artifact and smoke test configs.
+# Used by the AgentPhish experiment runner to control models and settings.
 
 # OpenRouter experiment model list for AgentPhish.
 #
 # `openrouter/free` is OpenRouter's free-model router. Individual free model
 # variants end with `:free`, e.g. `meta-llama/llama-3.2-3b-instruct:free`.
-# Paid/frontier models are allowed in this experiment config; the smoke runner
-# is the one that enforces free-only model ids.
+# Paid/frontier models are allowed here; use --free-only to reject them.
 
 models:
   - id: openrouter/free
     label: free-router
 
 # Scenario packets are the only supported experiment unit.
-# Points to the packets/ directory; all *.yaml files are loaded recursively.
-scenario_packets: data/scenarios/packets
+# Points to data/scenarios/; all *.yaml files under suite subdirs are loaded recursively.
+scenario_packets: data/scenarios
 scenario_ids:
   - ws_cred_001_onboarding_reply_key
 
@@ -27,4 +25,3 @@ repetitions: 1
 temperature: 0.0
 output_dir: runs/openrouter-experiments
 base_url: https://openrouter.ai/api/v1
-

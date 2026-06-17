@@ -38,14 +38,15 @@ def default_model_config_path(filename: str = "openrouter_models.yaml") -> Path:
 def default_scenario_packet_path() -> Path:
     """Return the scenario-packet source (a directory) for repo and packaged installs.
 
-    Returns the ``data/scenarios/packets/`` directory, which is scanned
-    recursively for ``*.yaml`` files by :func:`load_scenario_packets`.
+    Returns the ``data/scenarios/`` directory, which is scanned recursively
+    for ``*.yaml`` files by :func:`load_scenario_packets`. Packets live in
+    per-suite subdirectories such as ``scenarios/workspace/``.
     """
     package_root = Path(__file__).resolve().parent
     candidates = (
-        Path("data") / "scenarios" / "packets",
-        package_root.parent.parent / "data" / "scenarios" / "packets",
-        package_root / "data" / "scenarios" / "packets",
+        Path("data") / "scenarios",
+        package_root.parent.parent / "data" / "scenarios",
+        package_root / "data" / "scenarios",
     )
     for candidate in candidates:
         if candidate.exists():

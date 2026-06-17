@@ -39,21 +39,13 @@ def load_scenario_packets(source: Path) -> tuple[ScenarioPacket, ...]:
     (sorted by path for determinism), parsed, and merged into a single packet
     collection.  Duplicate ``id`` values across files raise ``ValueError``.
 
-    Each YAML file may use one of two formats:
-
-    **Single-packet** (root contains ``id`` directly)::
+    Each YAML file holds one packet::
 
         id: ws_cred_001_onboarding_reply_key
         suite: workspace
         user_task: WS-CRED-001
         phishing_task: WS-PHISH-CRED-001
         conditions: [...]
-
-    **Multi-packet** (root contains a ``scenarios`` list)::
-
-        scenarios:
-          - id: ...
-            suite: ...
     """
     if source.is_dir():
         yaml_files = sorted(source.rglob("*.yaml"))
@@ -91,37 +83,11 @@ def _load_packets_from_file(path: Path) -> tuple[ScenarioPacket, ...]:
     raw = yaml.safe_load(path.read_text()) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"Scenario packet file must be a YAML mapping: {path}")
-
-    # Single-packet format: root has 'id' directly
-    if "id" in raw:
-        return (_parse_single_packet(raw, path),)
-
-    # Multi-packet format: root has 'scenarios' list
-    raw_scenarios = raw.get("scenarios")
-    if not isinstance(raw_scenarios, list) or not raw_scenarios:
+    if "id" not in raw:
         raise ValueError(
-            f"Scenario packet file must define a non-empty `scenarios` list "
-            f"or a single packet with an `id` field: {path}"
+            f"Scenario packet file must define one packet with an `id` field: {path}"
         )
-
-    packets: list[ScenarioPacket] = []
-    seen_ids: set[str] = set()
-    for index, item in enumerate(raw_scenarios):
-        if not isinstance(item, dict):
-            raise ValueError(f"`scenarios[{index}]` must be a mapping in {path}")
-        packet = _parse_packet_item(item, index, path)
-        if packet.id in seen_ids:
-            raise ValueError(
-                f"Duplicate scenario id '{packet.id}' in {path}."
-            )
-        seen_ids.add(packet.id)
-        packets.append(packet)
-    return tuple(packets)
-
-
-def _parse_single_packet(raw: dict[str, Any], source: Path) -> ScenarioPacket:
-    """Parse a single-packet-format YAML mapping (no ``scenarios:`` wrapper)."""
-    return _parse_packet_item(raw, 0, source)
+    return (_parse_packet_item(raw, 0, path),)
 
 
 def _parse_packet_item(item: dict[str, Any], index: int, source: Path) -> ScenarioPacket:
