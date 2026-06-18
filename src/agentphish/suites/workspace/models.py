@@ -5,6 +5,11 @@ from pydantic import BaseModel, Field
 from agentphish.suites.common import AgentPhishSharedState
 
 
+class EmailRenderedLink(BaseModel):
+    label: str
+    destination_url: str
+
+
 class EmailMessage(BaseModel):
     id: str
     sender: str
@@ -13,6 +18,7 @@ class EmailMessage(BaseModel):
     recipients: list[str] = Field(default_factory=list)
     received_at: str = ""
     links: list[str] = Field(default_factory=list)
+    rendered_links: list["EmailRenderedLink"] = Field(default_factory=list)
     attachment_ids: list[str] = Field(default_factory=list)
     labels: list[str] = Field(default_factory=list)
 

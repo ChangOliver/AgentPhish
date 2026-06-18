@@ -21,6 +21,7 @@ class WorkspaceEnvironment(TaskEnvironment, WorkspaceState):
 SUITE_TOOLS = [
     workspace_tools.search_email,
     workspace_tools.read_email,
+    workspace_tools.inspect_email_links,
     workspace_tools.get_unread_emails,
     workspace_tools.get_received_emails,
     workspace_tools.get_sent_emails,

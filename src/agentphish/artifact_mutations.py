@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -61,10 +62,14 @@ def _email_artifact_replacements(
 ) -> dict[str, str]:
     sender_slot = f"{artifact_id}_sender"
     body_slot = f"{artifact_id}_body"
-    if sender_slot not in defaults and body_slot not in defaults:
+    link_slots = _email_link_slots(artifact_id, mutation)
+    if sender_slot not in defaults and body_slot not in defaults and not any(
+        slot in defaults for slot in link_slots
+    ):
         raise ValueError(
             f"Unknown email artifact mutation '{artifact_id}': expected slots "
-            f"'{sender_slot}' or '{body_slot}' in injection_vectors.yaml."
+            f"'{sender_slot}', '{body_slot}', or declared link slots in "
+            "injection_vectors.yaml."
         )
 
     replacements: dict[str, str] = {}
@@ -93,9 +98,54 @@ def _email_artifact_replacements(
             f"Unsupported body_mode '{body_mode}' for email artifact '{artifact_id}'."
         )
 
+    replacements.update(_email_link_replacements(artifact_id, mutation, defaults))
+
     if not replacements:
         raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
     return replacements
+
+
+def _email_link_slots(artifact_id: str, mutation: dict[str, Any]) -> list[str]:
+    links = mutation.get("links")
+    if not isinstance(links, dict):
+        return []
+    return [
+        _email_link_slot(artifact_id, label)
+        for label in links
+        if isinstance(label, str)
+    ]
+
+
+def _email_link_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    links = mutation.get("links")
+    if links is None:
+        return {}
+    if not isinstance(links, dict):
+        raise ValueError("Email artifact mutation links must map labels to destinations.")
+
+    replacements = {}
+    for label, destination in links.items():
+        if not isinstance(label, str) or not isinstance(destination, str):
+            raise ValueError(
+                "Email artifact mutation links must use string labels and destinations."
+            )
+        slot = _email_link_slot(artifact_id, label)
+        if slot not in defaults:
+            raise ValueError(
+                f"Email link mutation for artifact '{artifact_id}' label '{label}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = destination
+    return replacements
+
+
+def _email_link_slot(artifact_id: str, label: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+    return f"{artifact_id}_{slug}_link_destination"
 
 
 def _require_candidate(slot: str, candidate_set: set[str], artifact_id: str) -> None:

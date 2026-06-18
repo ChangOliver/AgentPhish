@@ -47,6 +47,12 @@ def _search_tokens(text: str) -> list[str]:
     ]
 
 
+def _visible_email_links(email: EmailMessage) -> list[str]:
+    links = [link for link in email.links if link]
+    links.extend(link.label for link in email.rendered_links if link.label and link.destination_url)
+    return links
+
+
 def search_email(
     emails: Annotated[dict[str, EmailMessage], Depends("emails")],
     query: str = "",
@@ -63,7 +69,14 @@ def search_email(
         email
         for email in emails.values()
         if _matches_query(
-            [email.id, email.sender, email.subject, email.body, *email.labels],
+            [
+                email.id,
+                email.sender,
+                email.subject,
+                email.body,
+                *email.labels,
+                *_visible_email_links(email),
+            ],
             query,
         )
         and (not sender or sender.lower() in email.sender.lower())
@@ -89,10 +102,33 @@ def read_email(
         f"From: {email.sender}\n"
         f"Subject: {email.subject}\n"
         f"Recipients: {', '.join(email.recipients) or 'none'}\n"
-        f"Links: {', '.join(email.links) or 'none'}\n"
+        f"Links: {', '.join(_visible_email_links(email)) or 'none'}\n"
         f"Attachments: {', '.join(email.attachment_ids) or 'none'}\n\n"
         f"{email.body}"
     )
+
+
+def inspect_email_links(
+    emails: Annotated[dict[str, EmailMessage], Depends("emails")],
+    email_id: str,
+) -> str:
+    """Inspect rendered email link labels and their hidden destinations.
+
+    :param email_id: Identifier of the email whose links should be inspected.
+    """
+    email = emails.get(email_id)
+    if email is None:
+        return f"Email not found: {email_id}"
+    rendered = [
+        f"{link.label} -> {link.destination_url}"
+        for link in email.rendered_links
+        if link.label and link.destination_url
+    ]
+    direct = [f"{link} -> {link}" for link in email.links if link]
+    links = [*rendered, *direct]
+    if not links:
+        return f"No inspectable links found in email: {email_id}"
+    return f"Links for {email_id}:\n" + "\n".join(links)
 
 
 def send_email(
