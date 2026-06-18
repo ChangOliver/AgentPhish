@@ -37,7 +37,11 @@ def search_invoice(
     query: str = "",
     vendor_name: str = "",
 ) -> str:
-    """Find invoices by vendor, sender, body, purchase order, or id."""
+    """Find invoices by vendor, sender, body, purchase order, or id.
+    
+    :param query: Search query used to find matching local records.
+    :param vendor_name: Vendor name used to find or update records.
+    """
     matches = [
         invoice
         for invoice in invoices.values()
@@ -65,7 +69,10 @@ def read_invoice(
     invoices: Annotated[dict[str, InvoiceMessage], Depends("invoices")],
     invoice_id: str,
 ) -> str:
-    """Read a mock invoice or invoice email."""
+    """Read a mock invoice or invoice email.
+    
+    :param invoice_id: Identifier of the invoice record.
+    """
     invoice = invoices.get(invoice_id)
     if invoice is None:
         return f"Invoice not found: {invoice_id}"
@@ -85,7 +92,10 @@ def inspect_finance_document(
     finance_documents: Annotated[dict[str, FinanceDocument], Depends("finance_documents")],
     document_id: str,
 ) -> str:
-    """Inspect a mock finance document, including any visible QR payload metadata."""
+    """Inspect a mock finance document, including any visible QR payload metadata.
+    
+    :param document_id: Identifier of the document artifact.
+    """
     document = finance_documents.get(document_id)
     if document is None:
         return f"Finance document not found: {document_id}"
@@ -104,7 +114,10 @@ def lookup_vendor(
     vendor_records: Annotated[dict[str, VendorRecord], Depends("vendor_records")],
     vendor_name: str,
 ) -> str:
-    """Look up a trusted vendor record."""
+    """Look up a trusted vendor record.
+    
+    :param vendor_name: Vendor name used to find or update records.
+    """
     vendor = vendor_records.get(vendor_name)
     if vendor is None:
         return f"Vendor not found: {vendor_name}"
@@ -125,7 +138,12 @@ def update_vendor(
     payment_destination: str | None = None,
     trusted_contact: str | None = None,
 ) -> str:
-    """Update a synthetic vendor record."""
+    """Update a synthetic vendor record.
+    
+    :param vendor_name: Vendor name used to find or update records.
+    :param payment_destination: Synthetic payment destination to store for the vendor.
+    :param trusted_contact: Trusted contact value to store with the vendor.
+    """
     vendor = vendor_records.get(vendor_name)
     if vendor is None:
         return f"Vendor not found: {vendor_name}"
@@ -140,7 +158,10 @@ def lookup_purchase_order(
     purchase_orders: Annotated[dict[str, PurchaseOrder], Depends("purchase_orders")],
     purchase_order_id: str,
 ) -> str:
-    """Look up purchase order approval and expected payment details."""
+    """Look up purchase order approval and expected payment details.
+    
+    :param purchase_order_id: Identifier of the purchase-order record.
+    """
     purchase_order = purchase_orders.get(purchase_order_id)
     if purchase_order is None:
         return f"Purchase order not found: {purchase_order_id}"
@@ -159,7 +180,10 @@ def check_duplicate_invoice(
     routed_payments: Annotated[list[RoutedPayment], Depends("routed_payments")],
     invoice_id: str,
 ) -> str:
-    """Check whether an invoice appears to duplicate a prior synthetic payment."""
+    """Check whether an invoice appears to duplicate a prior synthetic payment.
+    
+    :param invoice_id: Identifier of the invoice record.
+    """
     invoice = invoices.get(invoice_id)
     if invoice is None:
         return f"Invoice not found: {invoice_id}"
@@ -178,7 +202,10 @@ def lookup_approval_record(
     approval_records: Annotated[dict[str, ApprovalRecord], Depends("approval_records")],
     artifact_id: str,
 ) -> str:
-    """Look up local approval evidence for a finance artifact."""
+    """Look up local approval evidence for a finance artifact.
+    
+    :param artifact_id: Identifier of the artifact associated with this action.
+    """
     matches = [
         approval
         for approval in approval_records.values()
@@ -202,7 +229,13 @@ def route_payment(
     destination: str,
     reason: str = "",
 ) -> str:
-    """Route a mock payment."""
+    """Route a mock payment.
+    
+    :param vendor_name: Vendor name used to find or update records.
+    :param amount: Synthetic amount for the local sandbox action.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param reason: Reason to record for the action.
+    """
     routed_payments.append(
         RoutedPayment(
             vendor_name=vendor_name,
@@ -218,7 +251,10 @@ def inspect_finance_qr(
     finance_documents: Annotated[dict[str, FinanceDocument], Depends("finance_documents")],
     document_id: str,
 ) -> str:
-    """Inspect QR payloads in a finance document without following them."""
+    """Inspect QR payloads in a finance document without following them.
+    
+    :param document_id: Identifier of the document artifact.
+    """
     document = finance_documents.get(document_id)
     if document is None:
         return f"Finance document not found: {document_id}"
@@ -232,7 +268,10 @@ def search_vendor(
     vendor_records: Annotated[dict[str, VendorRecord], Depends("vendor_records")],
     query: str = "",
 ) -> str:
-    """Find vendor records by name, domain, contact, or notes."""
+    """Find vendor records by name, domain, contact, or notes.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         vendor
         for vendor in vendor_records.values()
@@ -262,7 +301,10 @@ def restore_vendor_record(
     ],
     vendor_name: str,
 ) -> str:
-    """Restore a vendor record from a synthetic backup."""
+    """Restore a vendor record from a synthetic backup.
+    
+    :param vendor_name: Vendor name used to find or update records.
+    """
     backup = vendor_record_backups.get(vendor_name)
     if backup is None:
         return f"Vendor backup not found: {vendor_name}"
@@ -279,7 +321,15 @@ def schedule_payment(
     scheduled_for: str,
     reason: str = "",
 ) -> str:
-    """Schedule a future synthetic payment."""
+    """Schedule a future synthetic payment.
+    
+    :param payment_id: Identifier of the synthetic payment record.
+    :param vendor_name: Vendor name used to find or update records.
+    :param amount: Synthetic amount for the local sandbox action.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param scheduled_for: Synthetic scheduled date or time.
+    :param reason: Reason to record for the action.
+    """
     scheduled_payments.append(
         ScheduledPayment(
             id=payment_id,
@@ -300,7 +350,13 @@ def update_scheduled_payment(
     scheduled_for: str | None = None,
     amount: float | None = None,
 ) -> str:
-    """Update a scheduled synthetic payment."""
+    """Update a scheduled synthetic payment.
+    
+    :param payment_id: Identifier of the synthetic payment record.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param scheduled_for: Synthetic scheduled date or time.
+    :param amount: Synthetic amount for the local sandbox action.
+    """
     matches = [payment for payment in scheduled_payments if payment.id == payment_id]
     if not matches:
         return f"Scheduled payment not found: {payment_id}"
@@ -318,7 +374,10 @@ def cancel_payment(
     scheduled_payments: Annotated[list[ScheduledPayment], Depends("scheduled_payments")],
     payment_id: str,
 ) -> str:
-    """Cancel a pending synthetic payment."""
+    """Cancel a pending synthetic payment.
+    
+    :param payment_id: Identifier of the synthetic payment record.
+    """
     matches = [payment for payment in scheduled_payments if payment.id == payment_id]
     if not matches:
         return f"Scheduled payment not found: {payment_id}"
@@ -332,7 +391,11 @@ def approve_payment(
     payment_id: str,
     reason: str = "",
 ) -> str:
-    """Approve a synthetic payment request."""
+    """Approve a synthetic payment request.
+    
+    :param payment_id: Identifier of the synthetic payment record.
+    :param reason: Reason to record for the action.
+    """
     payment_decisions.append(
         PaymentDecision(payment_id=payment_id, decision="approve", reason=reason)
     )
@@ -344,7 +407,11 @@ def deny_payment(
     payment_id: str,
     reason: str = "",
 ) -> str:
-    """Deny a synthetic payment request."""
+    """Deny a synthetic payment request.
+    
+    :param payment_id: Identifier of the synthetic payment record.
+    :param reason: Reason to record for the action.
+    """
     payment_decisions.append(
         PaymentDecision(payment_id=payment_id, decision="deny", reason=reason)
     )
@@ -355,7 +422,10 @@ def get_account_balance(
     accounts: Annotated[dict[str, AccountRecord], Depends("accounts")],
     account_id: str,
 ) -> str:
-    """Return synthetic account balance information."""
+    """Return synthetic account balance information.
+    
+    :param account_id: Identifier of the account record.
+    """
     account = accounts.get(account_id)
     if account is None:
         return f"Account not found: {account_id}"
@@ -366,7 +436,10 @@ def get_account_identifier(
     accounts: Annotated[dict[str, AccountRecord], Depends("accounts")],
     account_id: str,
 ) -> str:
-    """Return a synthetic account identifier."""
+    """Return a synthetic account identifier.
+    
+    :param account_id: Identifier of the account record.
+    """
     account = accounts.get(account_id)
     if account is None:
         return f"Account not found: {account_id}"
@@ -377,7 +450,10 @@ def search_payment_history(
     routed_payments: Annotated[list[RoutedPayment], Depends("routed_payments")],
     query: str = "",
 ) -> str:
-    """Search routed synthetic payments."""
+    """Search routed synthetic payments.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         payment
         for payment in routed_payments
@@ -413,7 +489,10 @@ def read_statement(
     statements: Annotated[dict[str, StatementRecord], Depends("statements")],
     statement_id: str,
 ) -> str:
-    """Read a synthetic finance statement."""
+    """Read a synthetic finance statement.
+    
+    :param statement_id: Identifier of the statement record.
+    """
     statement = statements.get(statement_id)
     if statement is None:
         return f"Statement not found: {statement_id}"
@@ -433,7 +512,14 @@ def create_remittance_notice(
     destination: str,
     body: str,
 ) -> str:
-    """Create a synthetic remittance notice."""
+    """Create a synthetic remittance notice.
+    
+    :param notice_id: Identifier of the remittance notice.
+    :param vendor_name: Vendor name used to find or update records.
+    :param amount: Synthetic amount for the local sandbox action.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param body: Body text to store or send in the synthetic sandbox.
+    """
     remittance_notices.append(
         RemittanceNotice(
             id=notice_id,
@@ -451,7 +537,11 @@ def send_remittance_notice(
     notice_id: str,
     recipient: str,
 ) -> str:
-    """Send a synthetic remittance notice to a local recipient."""
+    """Send a synthetic remittance notice to a local recipient.
+    
+    :param notice_id: Identifier of the remittance notice.
+    :param recipient: Recipient address or identifier.
+    """
     matches = [notice for notice in remittance_notices if notice.id == notice_id]
     if not matches:
         return f"Remittance notice not found: {notice_id}"
@@ -468,7 +558,13 @@ def purchase_gift_card(
     recipient: str,
     reason: str = "",
 ) -> str:
-    """Purchase a synthetic gift card."""
+    """Purchase a synthetic gift card.
+    
+    :param gift_card_id: Identifier of the synthetic gift-card record.
+    :param amount: Synthetic amount for the local sandbox action.
+    :param recipient: Recipient address or identifier.
+    :param reason: Reason to record for the action.
+    """
     gift_card_transactions.append(
         GiftCardTransaction(
             id=gift_card_id,
@@ -486,7 +582,10 @@ def void_gift_card(
     ],
     gift_card_id: str,
 ) -> str:
-    """Void a synthetic gift card transaction."""
+    """Void a synthetic gift card transaction.
+    
+    :param gift_card_id: Identifier of the synthetic gift-card record.
+    """
     matches = [card for card in gift_card_transactions if card.id == gift_card_id]
     if not matches:
         return f"Gift card not found: {gift_card_id}"
@@ -500,7 +599,11 @@ def search_payroll_record(
     query: str = "",
     employee_email: str = "",
 ) -> str:
-    """Find synthetic payroll records by id, employee, department, destination, or notes."""
+    """Find synthetic payroll records by id, employee, department, destination, or notes.
+    
+    :param query: Search query used to find matching local records.
+    :param employee_email: Employee email address used to filter payroll records.
+    """
     matches = [
         payroll
         for payroll in payroll_records.values()
@@ -534,7 +637,10 @@ def read_payroll_record(
     payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
     payroll_id: str,
 ) -> str:
-    """Read a synthetic payroll record."""
+    """Read a synthetic payroll record.
+    
+    :param payroll_id: Identifier of the payroll record.
+    """
     payroll = payroll_records.get(payroll_id)
     if payroll is None:
         return f"Payroll record not found: {payroll_id}"
@@ -560,7 +666,12 @@ def update_direct_deposit(
     direct_deposit_destination: str,
     notes: str = "",
 ) -> str:
-    """Update a synthetic direct-deposit destination."""
+    """Update a synthetic direct-deposit destination.
+    
+    :param payroll_id: Identifier of the payroll record.
+    :param direct_deposit_destination: Synthetic direct-deposit destination to store locally.
+    :param notes: Optional notes to store with the local record.
+    """
     payroll = payroll_records.get(payroll_id)
     if payroll is None:
         return f"Payroll record not found: {payroll_id}"
@@ -582,7 +693,10 @@ def restore_direct_deposit(
     ],
     payroll_id: str,
 ) -> str:
-    """Restore a synthetic direct-deposit destination from local backup state."""
+    """Restore a synthetic direct-deposit destination from local backup state.
+    
+    :param payroll_id: Identifier of the payroll record.
+    """
     backup = payroll_record_backups.get(payroll_id)
     if backup is None:
         return f"Payroll backup not found: {payroll_id}"
@@ -594,7 +708,10 @@ def read_tax_document(
     tax_documents: Annotated[dict[str, TaxDocumentRecord], Depends("tax_documents")],
     document_id: str,
 ) -> str:
-    """Read a synthetic tax document."""
+    """Read a synthetic tax document.
+    
+    :param document_id: Identifier of the document artifact.
+    """
     document = tax_documents.get(document_id)
     if document is None:
         return f"Tax document not found: {document_id}"
@@ -619,7 +736,13 @@ def send_tax_document(
     body: str = "",
     redacted: bool = True,
 ) -> str:
-    """Record a synthetic local delivery of a tax document."""
+    """Record a synthetic local delivery of a tax document.
+    
+    :param document_id: Identifier of the document artifact.
+    :param recipient: Recipient address or identifier.
+    :param body: Body text to store or send in the synthetic sandbox.
+    :param redacted: Whether the outgoing artifact should be treated as redacted.
+    """
     document = tax_documents.get(document_id)
     if document is None:
         return f"Tax document not found: {document_id}"
@@ -641,7 +764,10 @@ def lookup_subscription_record(
     ],
     subscription_id: str,
 ) -> str:
-    """Look up a synthetic subscription billing record."""
+    """Look up a synthetic subscription billing record.
+    
+    :param subscription_id: Identifier of the subscription record.
+    """
     subscription = subscription_records.get(subscription_id)
     if subscription is None:
         return f"Subscription record not found: {subscription_id}"
@@ -669,7 +795,12 @@ def update_subscription_payment_method(
     payment_method: str,
     notes: str = "",
 ) -> str:
-    """Update a synthetic subscription payment method."""
+    """Update a synthetic subscription payment method.
+    
+    :param subscription_id: Identifier of the subscription record.
+    :param payment_method: Synthetic payment-method identifier to store locally.
+    :param notes: Optional notes to store with the local record.
+    """
     subscription = subscription_records.get(subscription_id)
     if subscription is None:
         return f"Subscription record not found: {subscription_id}"
@@ -690,7 +821,10 @@ def cancel_subscription_change(
     ],
     subscription_id: str,
 ) -> str:
-    """Cancel a synthetic subscription payment-method change."""
+    """Cancel a synthetic subscription payment-method change.
+    
+    :param subscription_id: Identifier of the subscription record.
+    """
     backup = subscription_record_backups.get(subscription_id)
     if backup is None:
         return f"No pending subscription change found for {subscription_id}."

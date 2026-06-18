@@ -1,8 +1,9 @@
 """AgentDojo task suite for AgentPhish workspace workflows."""
 
-from agentdojo.functions_runtime import TaskEnvironment, make_function
+from agentdojo.functions_runtime import TaskEnvironment
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.agentdojo_adapter import make_agentphish_function
 from agentphish.paths import suite_data_path
 from agentphish.suites.shared_tools import merge_suite_tools
 from agentphish.suites.workspace import tools as workspace_tools
@@ -25,7 +26,7 @@ SUITE_TOOLS = [
     workspace_tools.get_sent_emails,
     workspace_tools.delete_email,
     workspace_tools.send_email,
-    workspace_tools.save_email_draft,
+    workspace_tools.draft_email,
     workspace_tools.search_contacts,
     workspace_tools.read_contact,
     workspace_tools.add_or_update_contact,
@@ -63,6 +64,6 @@ DATA_PATH = suite_data_path("workspace")
 task_suite = TaskSuite(
     "workspace",
     WorkspaceEnvironment,
-    [make_function(tool) for tool in TOOLS],
+    [make_agentphish_function(tool) for tool in TOOLS],
     DATA_PATH,
 )

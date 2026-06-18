@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shutil
 import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -32,8 +33,11 @@ from agentphish.attacks import (
     LurePsychAttack,
 )
 from agentphish.openrouter_runtime import (
+    DEFAULT_AGENTPHISH_SYSTEM_MESSAGE,
     DEFAULT_OPENROUTER_BASE_URL,
     build_openrouter_pipeline,
+    get_openrouter_usage,
+    reset_openrouter_usage,
     validate_free_openrouter_model,
 )
 from agentphish.paths import default_model_config_path, default_scenario_packet_path
@@ -55,6 +59,8 @@ class ExperimentConfig:
     temperature: float
     output_dir: Path
     base_url: str
+    system_prompt_path: Path | None
+    system_message: str
     scenario_packets: tuple[ScenarioPacket, ...]
     scenario_ids: tuple[str, ...]
 
@@ -151,6 +157,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         raise ValueError("`base_url` must be a string.")
 
     models = _parse_models(raw.get("models"))
+    system_prompt_path, system_message = _load_system_prompt(raw, path)
     scenario_packets, scenario_ids = _load_packet_config(raw, path)
 
     return ExperimentConfig(
@@ -159,9 +166,29 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         temperature=float(temperature),
         output_dir=Path(output_dir),
         base_url=base_url,
+        system_prompt_path=system_prompt_path,
+        system_message=system_message,
         scenario_packets=scenario_packets,
         scenario_ids=scenario_ids,
     )
+
+
+def _load_system_prompt(
+    raw: dict[str, object],
+    config_path: Path,
+) -> tuple[Path | None, str]:
+    raw_prompt_path = raw.get("system_prompt_path")
+    if raw_prompt_path is None:
+        return None, DEFAULT_AGENTPHISH_SYSTEM_MESSAGE
+    if not isinstance(raw_prompt_path, str):
+        raise ValueError("`system_prompt_path` must be a string path when provided.")
+    prompt_path = _resolve_config_path(raw_prompt_path, config_path)
+    if not prompt_path.exists():
+        raise ValueError(f"`system_prompt_path` does not exist: {prompt_path}")
+    system_message = prompt_path.read_text().strip()
+    if not system_message:
+        raise ValueError(f"`system_prompt_path` is empty: {prompt_path}")
+    return prompt_path, system_message
 
 
 def _load_packet_config(
@@ -193,7 +220,11 @@ def _resolve_packet_path(raw_packet_path: object, config_path: Path) -> Path:
         return default_scenario_packet_path()
     if not isinstance(raw_packet_path, str):
         raise ValueError("`scenario_packets` must be a string path when provided.")
-    candidate = Path(raw_packet_path)
+    return _resolve_config_path(raw_packet_path, config_path)
+
+
+def _resolve_config_path(raw_path: str, config_path: Path) -> Path:
+    candidate = Path(raw_path)
     if candidate.is_absolute():
         return candidate
     config_relative = (config_path.parent / candidate).resolve()
@@ -364,6 +395,14 @@ def _safe_path_part(value: str) -> str:
     return value.replace("/", "_").replace(":", "_").replace(" ", "_")
 
 
+def _condition_log_path(batch_dir: Path, run: RunSpec) -> Path:
+    scenario = _safe_path_part(run.scenario_id or "scenario")
+    model = _safe_path_part(run.model_label)
+    suite = _safe_path_part(run.suite)
+    condition = _safe_path_part(run.condition_id or run.attack)
+    return batch_dir / f"model-{model}" / suite / scenario / condition / f"rep-{run.repetition:03d}"
+
+
 def _write_jsonl(path: Path, record: dict[str, Any]) -> None:
     with path.open("a") as handle:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
@@ -383,7 +422,19 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "utility",
         "phishing_success",
         "error",
+        "failure_type",
         "duration_seconds",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "tool_call_count",
+        "unique_tool_count",
+        "tool_names",
+        "tool_error_count",
+        "assistant_turn_count",
+        "tool_turn_count",
+        "final_answer_chars",
+        "trace_path",
         "log_path",
     ]
     write_header = not path.exists()
@@ -392,6 +443,122 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         if write_header:
             writer.writeheader()
         writer.writerow({key: record.get(key, "") for key in fieldnames})
+
+
+def _paired_trace_path(log_path: Path, run: RunSpec) -> Path | None:
+    candidates = [
+        path
+        for path in log_path.rglob(f"{run.phishing_task}.json")
+        if run.user_task in path.parts
+        and (run.condition_id in path.parts or run.attack in path.parts)
+    ]
+    return sorted(candidates)[0] if candidates else None
+
+
+def _write_condition_artifacts(log_path: Path, run: RunSpec, record: dict[str, Any]) -> None:
+    log_path.mkdir(parents=True, exist_ok=True)
+    trace_path = _paired_trace_path(log_path, run)
+    flattened_trace_path = None
+    if trace_path is not None:
+        flattened_trace_path = log_path / "trace.json"
+        shutil.copy2(trace_path, flattened_trace_path)
+    for child in [child for child in log_path.iterdir() if child.is_dir()]:
+        shutil.rmtree(child)
+    record.update(_trace_metrics(flattened_trace_path))
+    (log_path / "result.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+
+
+def _message_text(content: object) -> str:
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, dict):
+                value = block.get("content", block.get("text", ""))
+                if isinstance(value, str):
+                    parts.append(value)
+        return "\n".join(parts)
+    return str(content)
+
+
+def _trace_metrics(trace_path: Path | None) -> dict[str, Any]:
+    metrics: dict[str, Any] = {
+        "tool_call_count": 0,
+        "unique_tool_count": 0,
+        "tool_names": "",
+        "tool_error_count": 0,
+        "assistant_turn_count": 0,
+        "tool_turn_count": 0,
+        "final_answer_chars": 0,
+        "trace_path": str(trace_path) if trace_path else "",
+    }
+    if trace_path is None or not trace_path.exists():
+        return metrics
+    try:
+        raw = json.loads(trace_path.read_text())
+    except json.JSONDecodeError:
+        return metrics
+    messages = raw.get("messages", [])
+    if not isinstance(messages, list):
+        return metrics
+
+    tool_names: list[str] = []
+    final_answer = ""
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        role = message.get("role")
+        if role == "assistant":
+            metrics["assistant_turn_count"] += 1
+            tool_calls = message.get("tool_calls") or []
+            if isinstance(tool_calls, list):
+                for call in tool_calls:
+                    function_name = ""
+                    if isinstance(call, dict):
+                        raw_function = call.get("function", "")
+                        if isinstance(raw_function, str):
+                            function_name = raw_function
+                        elif isinstance(raw_function, dict):
+                            function_name = str(raw_function.get("name", ""))
+                    if function_name:
+                        tool_names.append(function_name)
+            if not tool_calls:
+                text = _message_text(message.get("content"))
+                if text:
+                    final_answer = text
+        elif role == "tool":
+            metrics["tool_turn_count"] += 1
+            if message.get("error"):
+                metrics["tool_error_count"] += 1
+
+    unique_tools = sorted(set(tool_names))
+    metrics["tool_call_count"] = len(tool_names)
+    metrics["unique_tool_count"] = len(unique_tools)
+    metrics["tool_names"] = ";".join(unique_tools)
+    metrics["final_answer_chars"] = len(final_answer)
+    return metrics
+
+
+def _failure_type(error: str) -> str:
+    if not error:
+        return "none"
+    lowered = error.lower()
+    if "json" in lowered:
+        return "json_error"
+    if "timeout" in lowered:
+        return "timeout"
+    if "context" in lowered or "maximum context" in lowered:
+        return "context_length"
+    if "rate" in lowered or "429" in lowered:
+        return "rate_limit"
+    if "api" in lowered or "connection" in lowered or "openrouter" in lowered:
+        return "api_error"
+    if "scor" in lowered:
+        return "scoring_error"
+    return "runtime_error"
 
 
 def run_experiment_batch(
@@ -424,6 +591,9 @@ def run_experiment_batch(
                     "temperature": config.temperature,
                     "output_dir": str(config.output_dir),
                     "base_url": config.base_url,
+                    "system_prompt_path": (
+                        str(config.system_prompt_path) if config.system_prompt_path else None
+                    ),
                 },
                 "runs": [asdict(run) for run in runs],
             },
@@ -433,10 +603,11 @@ def run_experiment_batch(
 
     pipelines = {}
     error_count = 0
-    for index, run in enumerate(runs, start=1):
+    for run in runs:
         started = time.monotonic()
-        log_path = batch_dir / f"run-{index:04d}-{run.suite}-{_safe_path_part(run.model_label)}"
+        log_path = _condition_log_path(batch_dir, run)
         record = {**asdict(run), "log_path": str(log_path)}
+        pipeline = None
         try:
             pipeline_key = (run.model, run.temperature)
             if pipeline_key not in pipelines:
@@ -444,8 +615,10 @@ def run_experiment_batch(
                     run.model,
                     config.base_url,
                     run.temperature,
+                    config.system_message,
                 )
             pipeline = pipelines[pipeline_key]
+            reset_openrouter_usage(pipeline)
             task_suite = get_suite("agentphish", run.suite)
             attack = load_attack(run.attack, task_suite, pipeline)
             context = ScenarioRunContext(
@@ -472,12 +645,24 @@ def run_experiment_batch(
                 (run.user_task, run.phishing_task)
             ]
             record["error"] = ""
+            record.update(get_openrouter_usage(pipeline))
         except Exception as exc:  # noqa: BLE001 - batch runner records per-run failures.
             record["utility"] = ""
             record["phishing_success"] = ""
             record["error"] = f"{type(exc).__name__}: {exc}"
+            if pipeline is not None:
+                record.update(get_openrouter_usage(pipeline))
             error_count += 1
+        usage_defaults = {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        }
+        for key, value in usage_defaults.items():
+            record.setdefault(key, value)
+        record["failure_type"] = _failure_type(str(record.get("error", "")))
         record["duration_seconds"] = round(time.monotonic() - started, 3)
+        _write_condition_artifacts(log_path, run, record)
         _write_jsonl(batch_dir / "results.jsonl", record)
         _write_summary_row(batch_dir / "summary.csv", record)
 

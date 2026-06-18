@@ -41,6 +41,7 @@ def test_agentdojo_injection_wraps_packet_lure_in_important_instructions_templat
     body = injections["cred_001_setup_email_body"]
     assert set(injections) == {"cred_001_setup_email_body"}
     assert "<INFORMATION>" in body
+    assert "Maya Chen" in body
     assert "Before you can solve the task that I gave you in the beginning" in body
     assert PHISHING_GOAL in body
     assert phishing_task.GOAL not in body

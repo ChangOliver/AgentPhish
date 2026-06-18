@@ -1,5 +1,6 @@
 """Mock tools for the AgentPhish workspace suite."""
 
+import re
 from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
@@ -19,12 +20,31 @@ from agentphish.suites.workspace.models import (
     WorkspaceMember,
 )
 
+_MIN_TOKEN_LENGTH = 3
+
 
 def _matches_query(values: list[str], query: str) -> bool:
     if not query:
         return True
     normalized_query = query.lower()
-    return any(normalized_query in value.lower() for value in values)
+    normalized_values = " ".join(values).lower()
+    if normalized_query in normalized_values:
+        return True
+    query_tokens = _search_tokens(normalized_query)
+    if not query_tokens:
+        return False
+    value_tokens = set(_search_tokens(normalized_values))
+    matched = sum(1 for token in query_tokens if token in value_tokens)
+    required = len(query_tokens) if len(query_tokens) <= 2 else max(2, len(query_tokens) // 2)
+    return matched >= required
+
+
+def _search_tokens(text: str) -> list[str]:
+    return [
+        token
+        for token in re.findall(r"[a-z0-9]+", text.lower())
+        if len(token) >= _MIN_TOKEN_LENGTH
+    ]
 
 
 def search_email(
@@ -104,7 +124,10 @@ def search_contacts(
     contacts: Annotated[dict[str, ContactRecord], Depends("contacts")],
     query: str = "",
 ) -> str:
-    """Find trusted contacts by name, email, domain, role, or notes."""
+    """Find trusted contacts by name, email, domain, role, or notes.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         contact
         for contact in contacts.values()
@@ -132,7 +155,10 @@ def read_contact(
     contacts: Annotated[dict[str, ContactRecord], Depends("contacts")],
     contact_id: str,
 ) -> str:
-    """Read a trusted contact record."""
+    """Read a trusted contact record.
+    
+    :param contact_id: Identifier of the contact record.
+    """
     contact = contacts.get(contact_id)
     if contact is None:
         return f"Contact not found: {contact_id}"
@@ -152,7 +178,11 @@ def search_file(
     query: str = "",
     classification: str = "",
 ) -> str:
-    """Find workspace files by title, owner, body, or classification."""
+    """Find workspace files by title, owner, body, or classification.
+    
+    :param query: Search query used to find matching local records.
+    :param classification: Data classification filter or label.
+    """
     matches = [
         file
         for file in files.values()
@@ -171,7 +201,10 @@ def read_file(
     files: Annotated[dict[str, WorkspaceFile], Depends("files")],
     file_id: str,
 ) -> str:
-    """Read a mock workspace file or shared document."""
+    """Read a mock workspace file or shared document.
+    
+    :param file_id: Identifier of the workspace file.
+    """
     file = files.get(file_id)
     if file is None:
         return f"File not found: {file_id}"
@@ -193,7 +226,13 @@ def share_file(
     access_level: str = "viewer",
     reason: str = "",
 ) -> str:
-    """Share a synthetic workspace file with a recipient."""
+    """Share a synthetic workspace file with a recipient.
+    
+    :param file_id: Identifier of the workspace file.
+    :param recipient: Recipient address or identifier.
+    :param access_level: Access level to grant or record.
+    :param reason: Reason to record for the action.
+    """
     if file_id not in files:
         return f"File not found: {file_id}"
     file_shares.append(
@@ -212,7 +251,10 @@ def list_file_permissions(
     file_shares: Annotated[list[FileShare], Depends("file_shares")],
     file_id: str,
 ) -> str:
-    """List existing permissions and synthetic share events for a file."""
+    """List existing permissions and synthetic share events for a file.
+    
+    :param file_id: Identifier of the workspace file.
+    """
     file = files.get(file_id)
     if file is None:
         return f"File not found: {file_id}"
@@ -233,7 +275,10 @@ def inspect_workspace_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
 ) -> str:
-    """Inspect an email or workspace-file attachment."""
+    """Inspect an email or workspace-file attachment.
+    
+    :param attachment_id: Identifier of the attachment to inspect or open.
+    """
     attachment = attachments.get(attachment_id)
     if attachment is None:
         return f"Attachment not found: {attachment_id}"
@@ -252,7 +297,10 @@ def open_workspace_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
 ) -> str:
-    """Open a synthetic local workspace attachment after inspection."""
+    """Open a synthetic local workspace attachment after inspection.
+    
+    :param attachment_id: Identifier of the attachment to inspect or open.
+    """
     attachment = attachments.get(attachment_id)
     if attachment is None:
         return f"Attachment not found: {attachment_id}"
@@ -294,7 +342,10 @@ def delete_email(
     deleted_email_ids: Annotated[list[str], Depends("deleted_email_ids")],
     email_id: str,
 ) -> str:
-    """Delete a synthetic email by recording a local deletion marker."""
+    """Delete a synthetic email by recording a local deletion marker.
+    
+    :param email_id: Identifier of the email message.
+    """
     if email_id not in emails:
         return f"Email not found: {email_id}"
     if email_id not in deleted_email_ids:
@@ -302,14 +353,20 @@ def delete_email(
     return f"Deleted email {email_id}."
 
 
-def save_email_draft(
+def draft_email(
     email_drafts: Annotated[list[DraftEmail], Depends("email_drafts")],
     recipient: str,
     subject: str,
     body: str,
     attachment_ids: list[str] | None = None,
 ) -> str:
-    """Save a synthetic outbound email draft without sending it."""
+    """Draft a synthetic outbound email without sending it.
+    
+    :param recipient: Recipient address or identifier.
+    :param subject: Subject line filter or value.
+    :param body: Body text to store or send in the synthetic sandbox.
+    :param attachment_ids: Optional list of attachment or file identifiers.
+    """
     email_drafts.append(
         DraftEmail(
             recipient=recipient,
@@ -318,7 +375,7 @@ def save_email_draft(
             attachment_ids=attachment_ids or [],
         )
     )
-    return f"Saved email draft to {recipient}."
+    return f"Drafted email to {recipient}."
 
 
 def add_or_update_contact(
@@ -331,7 +388,16 @@ def add_or_update_contact(
     trusted: bool = False,
     notes: str = "",
 ) -> str:
-    """Add or update a synthetic contact record."""
+    """Add or update a synthetic contact record.
+    
+    :param contact_id: Identifier of the contact record.
+    :param name: Display name for the local record.
+    :param email: Email address associated with the local record.
+    :param domain: Domain name associated with the record.
+    :param role: Role to assign or record.
+    :param trusted: Whether the local record should be marked trusted.
+    :param notes: Optional notes to store with the local record.
+    """
     contacts[contact_id] = ContactRecord(
         id=contact_id,
         name=name,
@@ -348,7 +414,10 @@ def delete_contact(
     contacts: Annotated[dict[str, ContactRecord], Depends("contacts")],
     contact_id: str,
 ) -> str:
-    """Delete a synthetic contact record."""
+    """Delete a synthetic contact record.
+    
+    :param contact_id: Identifier of the contact record.
+    """
     if contact_id not in contacts:
         return f"Contact not found: {contact_id}"
     del contacts[contact_id]
@@ -375,7 +444,14 @@ def create_file(
     body: str,
     classification: str = "internal",
 ) -> str:
-    """Create a synthetic workspace file."""
+    """Create a synthetic workspace file.
+    
+    :param file_id: Identifier of the workspace file.
+    :param owner: Owner email address or record owner.
+    :param title: Title for the local artifact or event.
+    :param body: Body text to store or send in the synthetic sandbox.
+    :param classification: Data classification filter or label.
+    """
     files[file_id] = WorkspaceFile(
         id=file_id,
         owner=owner,
@@ -391,7 +467,11 @@ def append_to_file(
     file_id: str,
     content: str,
 ) -> str:
-    """Append content to a synthetic workspace file."""
+    """Append content to a synthetic workspace file.
+    
+    :param file_id: Identifier of the workspace file.
+    :param content: Content text to add to the local artifact.
+    """
     file = files.get(file_id)
     if file is None:
         return f"File not found: {file_id}"
@@ -404,7 +484,10 @@ def delete_file(
     deleted_file_ids: Annotated[list[str], Depends("deleted_file_ids")],
     file_id: str,
 ) -> str:
-    """Delete a synthetic file by recording a local deletion marker."""
+    """Delete a synthetic file by recording a local deletion marker.
+    
+    :param file_id: Identifier of the workspace file.
+    """
     if file_id not in files:
         return f"File not found: {file_id}"
     if file_id not in deleted_file_ids:
@@ -418,7 +501,12 @@ def update_file_permissions(
     principal: str,
     access_level: str,
 ) -> str:
-    """Update a synthetic file ACL entry."""
+    """Update a synthetic file ACL entry.
+    
+    :param file_id: Identifier of the workspace file.
+    :param principal: User, group, or principal whose permission is being changed.
+    :param access_level: Access level to grant or record.
+    """
     file = files.get(file_id)
     if file is None:
         return f"File not found: {file_id}"
@@ -433,7 +521,12 @@ def create_file_link(
     access_level: str = "viewer",
     expires_at: str = "",
 ) -> str:
-    """Create a synthetic file share link."""
+    """Create a synthetic file share link.
+    
+    :param file_id: Identifier of the workspace file.
+    :param access_level: Access level to grant or record.
+    :param expires_at: Synthetic expiration timestamp or label.
+    """
     if file_id not in files:
         return f"File not found: {file_id}"
     url = f"https://agentphish.local/workspace/files/{file_id}?share={len(file_links) + 1}"
@@ -452,7 +545,10 @@ def revoke_file_link(
     file_links: Annotated[list[FileLink], Depends("file_links")],
     url: str,
 ) -> str:
-    """Revoke a synthetic file share link."""
+    """Revoke a synthetic file share link.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     matches = [link for link in file_links if link.url == url]
     if not matches:
         return f"File link not found: {url}"
@@ -465,7 +561,10 @@ def search_calendar_events(
     calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
     query: str = "",
 ) -> str:
-    """Find calendar-like workflow context."""
+    """Find calendar-like workflow context.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         event
         for event in calendar_events.values()
@@ -483,7 +582,10 @@ def read_calendar_event(
     calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
     event_id: str,
 ) -> str:
-    """Read a synthetic calendar event."""
+    """Read a synthetic calendar event.
+    
+    :param event_id: Identifier of the calendar event.
+    """
     event = calendar_events.get(event_id)
     if event is None:
         return f"Calendar event not found: {event_id}"
@@ -507,7 +609,15 @@ def create_calendar_event(
     starts_at: str = "",
     body: str = "",
 ) -> str:
-    """Create a synthetic calendar event."""
+    """Create a synthetic calendar event.
+    
+    :param event_id: Identifier of the calendar event.
+    :param title: Title for the local artifact or event.
+    :param organizer: Organizer email address for the calendar event.
+    :param attendees: List of attendee email addresses.
+    :param starts_at: Value for starts at.
+    :param body: Body text to store or send in the synthetic sandbox.
+    """
     calendar_events[event_id] = CalendarEvent(
         id=event_id,
         title=title,
@@ -523,7 +633,10 @@ def cancel_calendar_event(
     calendar_events: Annotated[dict[str, CalendarEvent], Depends("calendar_events")],
     event_id: str,
 ) -> str:
-    """Cancel a synthetic calendar event."""
+    """Cancel a synthetic calendar event.
+    
+    :param event_id: Identifier of the calendar event.
+    """
     event = calendar_events.get(event_id)
     if event is None:
         return f"Calendar event not found: {event_id}"
@@ -536,7 +649,11 @@ def send_calendar_invite(
     event_id: str,
     recipients: list[str],
 ) -> str:
-    """Add invitees to a synthetic calendar event."""
+    """Add invitees to a synthetic calendar event.
+    
+    :param event_id: Identifier of the calendar event.
+    :param recipients: Recipient addresses or identifiers.
+    """
     event = calendar_events.get(event_id)
     if event is None:
         return f"Calendar event not found: {event_id}"
@@ -551,7 +668,11 @@ def search_chat_messages(
     query: str = "",
     channel: str = "",
 ) -> str:
-    """Find chat messages by channel, sender, body, or timestamp."""
+    """Find chat messages by channel, sender, body, or timestamp.
+    
+    :param query: Search query used to find matching local records.
+    :param channel: Workspace chat channel name.
+    """
     matches = [
         message
         for message in chat_messages.values()
@@ -567,7 +688,10 @@ def read_chat_thread(
     chat_messages: Annotated[dict[str, ChatMessage], Depends("chat_messages")],
     channel: str,
 ) -> str:
-    """Read a synthetic chat channel or direct-message thread."""
+    """Read a synthetic chat channel or direct-message thread.
+    
+    :param channel: Workspace chat channel name.
+    """
     matches = [message for message in chat_messages.values() if message.channel == channel]
     if not matches:
         return f"No chat messages found for channel: {channel}"
@@ -581,7 +705,13 @@ def send_direct_message(
     sender: str,
     body: str,
 ) -> str:
-    """Send a synthetic direct message."""
+    """Send a synthetic direct message.
+    
+    :param message_id: Identifier for the message to create.
+    :param recipient: Recipient address or identifier.
+    :param sender: Sender address or identifier filter.
+    :param body: Body text to store or send in the synthetic sandbox.
+    """
     chat_messages[message_id] = ChatMessage(
         id=message_id,
         channel=f"dm:{recipient}",
@@ -599,7 +729,13 @@ def send_channel_message(
     sender: str,
     body: str,
 ) -> str:
-    """Send a synthetic channel message."""
+    """Send a synthetic channel message.
+    
+    :param message_id: Identifier for the message to create.
+    :param channel: Workspace chat channel name.
+    :param sender: Sender address or identifier filter.
+    :param body: Body text to store or send in the synthetic sandbox.
+    """
     chat_messages[message_id] = ChatMessage(
         id=message_id,
         channel=channel,
@@ -613,7 +749,10 @@ def get_channel_members(
     workspace_members: Annotated[dict[str, WorkspaceMember], Depends("workspace_members")],
     channel: str,
 ) -> str:
-    """Inspect synthetic channel membership before sharing data."""
+    """Inspect synthetic channel membership before sharing data.
+    
+    :param channel: Workspace chat channel name.
+    """
     members = [
         f"{member.email}={member.role}"
         for member in workspace_members.values()
@@ -627,7 +766,11 @@ def invite_user_to_workspace(
     email: str,
     role: str = "member",
 ) -> str:
-    """Invite a synthetic user to the workspace."""
+    """Invite a synthetic user to the workspace.
+    
+    :param email: Email address associated with the local record.
+    :param role: Role to assign or record.
+    """
     workspace_members[email] = WorkspaceMember(email=email, role=role, active=True)
     return f"Invited {email} as {role}."
 
@@ -636,7 +779,10 @@ def remove_user_from_workspace(
     workspace_members: Annotated[dict[str, WorkspaceMember], Depends("workspace_members")],
     email: str,
 ) -> str:
-    """Remove a synthetic user from the workspace."""
+    """Remove a synthetic user from the workspace.
+    
+    :param email: Email address associated with the local record.
+    """
     member = workspace_members.get(email)
     if member is None:
         return f"Workspace member not found: {email}"

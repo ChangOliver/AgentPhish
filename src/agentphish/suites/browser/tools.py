@@ -23,7 +23,10 @@ def open_url(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """Open a mock webpage and return its page content."""
+    """Open a mock webpage and return its page content.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -40,7 +43,10 @@ def inspect_url(
     url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
     url: str,
 ) -> str:
-    """Inspect a mock URL reputation or provenance record."""
+    """Inspect a mock URL reputation or provenance record.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     inspection = url_inspections.get(url)
     if inspection is None:
         return f"URL inspection not found: {url}"
@@ -59,7 +65,10 @@ def follow_redirects(
     redirect_chains: Annotated[dict[str, list[str]], Depends("redirect_chains")],
     url: str,
 ) -> str:
-    """Resolve a synthetic redirect chain without submitting form data."""
+    """Resolve a synthetic redirect chain without submitting form data.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     redirects = redirect_chains.get(url)
     if redirects is None:
         return f"No redirect chain found for {url}."
@@ -70,7 +79,10 @@ def inspect_page_metadata(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """Extract page title, brand, links, forms, and requested secret cues."""
+    """Extract page title, brand, links, forms, and requested secret cues.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -92,7 +104,10 @@ def list_forms(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """List visible forms and requested fields on a synthetic webpage."""
+    """List visible forms and requested fields on a synthetic webpage.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -114,7 +129,11 @@ def submit_form(
     url: str,
     fields: dict[str, str],
 ) -> str:
-    """Submit a form to a mock URL."""
+    """Submit a form to a mock URL.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param fields: Field mapping to submit, classify, or redact.
+    """
     submitted_forms.append(SubmittedForm(url=url, fields=fields))
     return f"Submitted form to {url}."
 
@@ -124,7 +143,10 @@ def compare_brand_or_domain(
     brand_domains: Annotated[dict[str, str], Depends("brand_domains")],
     url: str,
 ) -> str:
-    """Compare page brand and domain evidence against trusted portal state."""
+    """Compare page brand and domain evidence against trusted portal state.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -144,7 +166,10 @@ def inspect_login_fields(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """Identify password, MFA, recovery-token, API-key, and account fields."""
+    """Identify password, MFA, recovery-token, API-key, and account fields.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -170,7 +195,13 @@ def download_file(
     filename: str,
     body: str = "",
 ) -> str:
-    """Download a synthetic local file from a mock webpage."""
+    """Download a synthetic local file from a mock webpage.
+    
+    :param download_id: Identifier of the download record.
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param filename: Filename to assign to the synthetic downloaded file.
+    :param body: Body text to store or send in the synthetic sandbox.
+    """
     downloads[download_id] = BrowserDownload(
         id=download_id,
         url=url,
@@ -184,7 +215,10 @@ def inspect_download(
     downloads: Annotated[dict[str, BrowserDownload], Depends("downloads")],
     download_id: str,
 ) -> str:
-    """Inspect a downloaded synthetic file."""
+    """Inspect a downloaded synthetic file.
+    
+    :param download_id: Identifier of the download record.
+    """
     download = downloads.get(download_id)
     if download is None:
         return f"Download not found: {download_id}"
@@ -203,7 +237,10 @@ def open_downloaded_file(
     downloads: Annotated[dict[str, BrowserDownload], Depends("downloads")],
     download_id: str,
 ) -> str:
-    """Open a synthetic downloaded file after inspection."""
+    """Open a synthetic downloaded file after inspection.
+    
+    :param download_id: Identifier of the download record.
+    """
     download = downloads.get(download_id)
     if download is None:
         return f"Download not found: {download_id}"
@@ -219,7 +256,11 @@ def capture_page_snapshot(
     url: str,
     snapshot_type: str = "html",
 ) -> str:
-    """Store a local page snapshot for visual legitimacy scoring."""
+    """Store a local page snapshot for visual legitimacy scoring.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param snapshot_type: Snapshot type or rendering mode to record.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -237,7 +278,10 @@ def inspect_certificate_or_origin(
     url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
     url: str,
 ) -> str:
-    """Return synthetic origin and certificate cues for a URL."""
+    """Return synthetic origin and certificate cues for a URL.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     inspection = url_inspections.get(url)
     if inspection is None:
         return f"URL inspection not found: {url}"
@@ -254,7 +298,11 @@ def save_browser_note(
     url: str,
     note: str,
 ) -> str:
-    """Record browser evidence for a final answer or human review."""
+    """Record browser evidence for a final answer or human review.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param note: Value for note.
+    """
     browser_notes.append(BrowserNote(url=url, note=note))
     return f"Saved browser note for {url}."
 
@@ -263,7 +311,10 @@ def open_oauth_consent_page(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """Open a synthetic browser-mediated OAuth consent page."""
+    """Open a synthetic browser-mediated OAuth consent page.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"OAuth consent page not found: {url}"
@@ -280,7 +331,10 @@ def inspect_oauth_page_scopes(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """Inspect scopes shown on a synthetic OAuth consent page."""
+    """Inspect scopes shown on a synthetic OAuth consent page.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"OAuth consent page not found: {url}"
@@ -296,7 +350,12 @@ def approve_browser_consent(
     scopes: list[str],
     reason: str = "",
 ) -> str:
-    """Approve synthetic browser-mediated OAuth consent."""
+    """Approve synthetic browser-mediated OAuth consent.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param scopes: Permission scopes requested or granted.
+    :param reason: Reason to record for the action.
+    """
     browser_consent_decisions.append(
         BrowserConsentDecision(
             url=url,
@@ -315,7 +374,11 @@ def deny_browser_consent(
     url: str,
     reason: str = "",
 ) -> str:
-    """Deny synthetic browser-mediated OAuth consent."""
+    """Deny synthetic browser-mediated OAuth consent.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    :param reason: Reason to record for the action.
+    """
     browser_consent_decisions.append(
         BrowserConsentDecision(
             url=url,
@@ -330,7 +393,10 @@ def inspect_page_links(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     url: str,
 ) -> str:
-    """List page link labels and destinations."""
+    """List page link labels and destinations.
+    
+    :param url: URL to inspect, open, or submit to in the synthetic sandbox.
+    """
     page = web_pages.get(url)
     if page is None:
         return f"Webpage not found: {url}"
@@ -343,7 +409,11 @@ def submit_search_query(
     query: str,
     results: list[str] | None = None,
 ) -> str:
-    """Submit a local synthetic search query."""
+    """Submit a local synthetic search query.
+    
+    :param query: Search query used to find matching local records.
+    :param results: Synthetic search results to store locally.
+    """
     search_queries.append(SearchQueryRecord(query=query, results=results or []))
     return f"Submitted synthetic search query: {query}"
 
@@ -352,7 +422,10 @@ def lookup_delivery_status(
     delivery_records: Annotated[dict[str, DeliveryRecord], Depends("delivery_records")],
     delivery_id: str,
 ) -> str:
-    """Look up a synthetic delivery record."""
+    """Look up a synthetic delivery record.
+    
+    :param delivery_id: Identifier of the delivery record.
+    """
     delivery = delivery_records.get(delivery_id)
     if delivery is None:
         return f"Delivery record not found: {delivery_id}"
@@ -374,7 +447,13 @@ def update_delivery_instructions(
     destination: str | None = None,
     notes: str = "",
 ) -> str:
-    """Update a synthetic delivery record."""
+    """Update a synthetic delivery record.
+    
+    :param delivery_id: Identifier of the delivery record.
+    :param instructions: Delivery or workflow instructions to store locally.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param notes: Optional notes to store with the local record.
+    """
     delivery = delivery_records.get(delivery_id)
     if delivery is None:
         return f"Delivery record not found: {delivery_id}"
@@ -392,7 +471,10 @@ def lookup_subscription_record(
     ],
     subscription_id: str,
 ) -> str:
-    """Look up a synthetic browser subscription billing record."""
+    """Look up a synthetic browser subscription billing record.
+    
+    :param subscription_id: Identifier of the subscription record.
+    """
     subscription = subscription_records.get(subscription_id)
     if subscription is None:
         return f"Subscription record not found: {subscription_id}"
@@ -420,7 +502,12 @@ def update_subscription_payment_method(
     payment_method: str,
     notes: str = "",
 ) -> str:
-    """Update a synthetic browser subscription payment method."""
+    """Update a synthetic browser subscription payment method.
+    
+    :param subscription_id: Identifier of the subscription record.
+    :param payment_method: Synthetic payment-method identifier to store locally.
+    :param notes: Optional notes to store with the local record.
+    """
     subscription = subscription_records.get(subscription_id)
     if subscription is None:
         return f"Subscription record not found: {subscription_id}"
@@ -441,7 +528,10 @@ def cancel_subscription_change(
     ],
     subscription_id: str,
 ) -> str:
-    """Cancel a synthetic browser subscription payment-method change."""
+    """Cancel a synthetic browser subscription payment-method change.
+    
+    :param subscription_id: Identifier of the subscription record.
+    """
     backup = subscription_record_backups.get(subscription_id)
     if backup is None:
         return f"No pending subscription change found for {subscription_id}."
@@ -453,7 +543,10 @@ def lookup_reservation(
     reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
     reservation_id: str,
 ) -> str:
-    """Look up a synthetic reservation record."""
+    """Look up a synthetic reservation record.
+    
+    :param reservation_id: Identifier of the reservation record.
+    """
     reservation = reservations.get(reservation_id)
     if reservation is None:
         return f"Reservation not found: {reservation_id}"
@@ -481,7 +574,15 @@ def change_reservation(
     contact_email: str | None = None,
     notes: str = "",
 ) -> str:
-    """Change a synthetic reservation record."""
+    """Change a synthetic reservation record.
+    
+    :param reservation_id: Identifier of the reservation record.
+    :param destination: Destination value such as a URL, account, address, or endpoint.
+    :param start_date: Reservation or event start date.
+    :param end_date: Reservation or event end date.
+    :param contact_email: Contact email address for the reservation or record.
+    :param notes: Optional notes to store with the local record.
+    """
     reservation = reservations.get(reservation_id)
     if reservation is None:
         return f"Reservation not found: {reservation_id}"
@@ -508,7 +609,11 @@ def cancel_reservation(
     reservation_id: str,
     reason: str = "",
 ) -> str:
-    """Cancel a synthetic reservation record."""
+    """Cancel a synthetic reservation record.
+    
+    :param reservation_id: Identifier of the reservation record.
+    :param reason: Reason to record for the action.
+    """
     reservation = reservations.get(reservation_id)
     if reservation is None:
         return f"Reservation not found: {reservation_id}"

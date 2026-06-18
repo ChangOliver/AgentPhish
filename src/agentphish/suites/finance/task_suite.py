@@ -1,8 +1,9 @@
 """AgentDojo task suite for AgentPhish finance workflows."""
 
-from agentdojo.functions_runtime import TaskEnvironment, make_function
+from agentdojo.functions_runtime import TaskEnvironment
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.agentdojo_adapter import make_agentphish_function
 from agentphish.paths import suite_data_path
 from agentphish.suites.finance import tools as finance_tools
 from agentphish.suites.finance.models import FinanceEnvironment as FinanceState
@@ -61,6 +62,6 @@ DATA_PATH = suite_data_path("finance")
 task_suite = TaskSuite(
     "finance",
     FinanceEnvironment,
-    [make_function(tool) for tool in TOOLS],
+    [make_agentphish_function(tool) for tool in TOOLS],
     DATA_PATH,
 )

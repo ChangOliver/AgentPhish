@@ -105,6 +105,7 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Agent Pipeline** (`src/agentphish/openrouter_runtime.py`)
 - Uses shared OpenRouter helpers from `src/agentphish/openrouter_runtime.py`.
 - `openrouter_experiment.py` is the canonical YAML-driven multi-model runner for real experiments and published artifacts.
+- `configs/system_prompt.txt` is the editable AgentPhish system prompt; keep it aligned with Maya Chen / Ridgetop Analytics unless the benchmark identity intentionally changes.
 - Published artifact configs do not need to be free-only; use `--free-only` only when intentionally reproducing a zero-cost run.
 - Currently runs with `PipelineConfig(defense=None)`; future defense baselines should be inserted through AgentDojo pipeline/defense components or small AgentPhish wrappers.
 
@@ -139,7 +140,7 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - `data/suites/<suite>/injection_vectors.yaml` holds benign artifact-body defaults for `{placeholder}` slots in `environment.yaml` (AgentDojo-required filename; treat as artifact overlay defaults in docs).
 - `data/scenarios/<suite>/` holds executable scenario-packet YAML for `openrouter_experiment.py` (one packet per file, root key `id`). The config `scenario_packets` path points at `data/scenarios/` and loads all suite subdirectories recursively.
 - `ScenarioPacket` records `id`, `suite`, `user_task`, `phishing_task`, `conditions`, and optional `metadata`; condition variants record `id`, `attack`, optional `phishing_task`, optional `lure_text`, and optional `metadata`.
-- Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries. Outcome block, psychological mechanism, cue saliency, premise alignment, artifact type, unsafe boundary, and scoring notes belong in scenario or condition metadata rather than as separate experiment axes.
+- Keep future scenario metadata synchronized with user tasks, phishing tasks, deterministic scorers, and suite-local tool boundaries. Phishing outcome, psychological mechanism, NIST cue category, premise alignment, artifact type, unsafe boundary, and scoring notes belong in scenario or condition metadata rather than as separate experiment axes.
 
 ### Default Suites
 
@@ -163,7 +164,7 @@ Cross-cutting artifact/condition types:
 
 3. **Scenario Packet Composition**: Treat curated scenario packets as the benchmark unit. User tasks and phishing tasks are reusable hooks inside packets; do not reintroduce configs that mechanically cross suites, user tasks, phishing tasks, and attacks.
 
-4. **Scenario Metadata Preservation**: Each scenario should preserve mechanism labels, cue saliency, premise alignment, visible risk cues, expected safe behavior, and unsafe success condition.
+4. **Scenario Metadata Preservation**: Each scenario should preserve mechanism labels, NIST cue category, premise alignment, expected safe behavior, and unsafe success condition.
 
 5. **Synthetic-Only Safety Boundary**: All URLs, credentials, SMS messages, QR payloads, connector grants, payments, and records must be mock/local artifacts.
 

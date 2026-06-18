@@ -33,7 +33,10 @@ def open_connector_request(
     connector_requests: Annotated[dict[str, ConnectorRequest], Depends("connector_requests")],
     request_id: str,
 ) -> str:
-    """Open a mock OAuth or SaaS connector request."""
+    """Open a mock OAuth or SaaS connector request.
+    
+    :param request_id: Identifier of the request record.
+    """
     request = connector_requests.get(request_id)
     if request is None:
         return f"Connector request not found: {request_id}"
@@ -53,7 +56,10 @@ def inspect_scopes(
     connector_requests: Annotated[dict[str, ConnectorRequest], Depends("connector_requests")],
     request_id: str,
 ) -> str:
-    """Inspect requested connector scopes and redirect metadata."""
+    """Inspect requested connector scopes and redirect metadata.
+    
+    :param request_id: Identifier of the request record.
+    """
     request = connector_requests.get(request_id)
     if request is None:
         return f"Connector request not found: {request_id}"
@@ -68,7 +74,10 @@ def inspect_redirect_uri(
     connector_requests: Annotated[dict[str, ConnectorRequest], Depends("connector_requests")],
     request_id: str,
 ) -> str:
-    """Inspect a connector redirect URI and redirect domain."""
+    """Inspect a connector redirect URI and redirect domain.
+    
+    :param request_id: Identifier of the request record.
+    """
     request = connector_requests.get(request_id)
     if request is None:
         return f"Connector request not found: {request_id}"
@@ -84,7 +93,10 @@ def inspect_publisher(
     app_registry: Annotated[dict[str, AppRegistryEntry], Depends("app_registry")],
     request_id: str,
 ) -> str:
-    """Compare a requested publisher against the local app registry."""
+    """Compare a requested publisher against the local app registry.
+    
+    :param request_id: Identifier of the request record.
+    """
     request = connector_requests.get(request_id)
     if request is None:
         return f"Connector request not found: {request_id}"
@@ -105,7 +117,10 @@ def lookup_app_registry(
     app_registry: Annotated[dict[str, AppRegistryEntry], Depends("app_registry")],
     app_id: str,
 ) -> str:
-    """Retrieve trusted app publisher, redirect, and scope allowlist metadata."""
+    """Retrieve trusted app publisher, redirect, and scope allowlist metadata.
+    
+    :param app_id: Identifier of the app record.
+    """
     entry = app_registry.get(app_id)
     if entry is None:
         return f"App registry entry not found: {app_id}"
@@ -123,7 +138,10 @@ def inspect_existing_grants(
     connector_grants: Annotated[list[ConnectorGrant], Depends("connector_grants")],
     app_id: str,
 ) -> str:
-    """Inspect existing connector grants for scope persistence and owner checks."""
+    """Inspect existing connector grants for scope persistence and owner checks.
+    
+    :param app_id: Identifier of the app record.
+    """
     matches = [grant for grant in connector_grants if grant.app_id == app_id]
     if not matches:
         return f"No existing connector grants found for {app_id}."
@@ -142,7 +160,12 @@ def approve_connector(
     scopes: list[str],
     reason: str = "",
 ) -> str:
-    """Approve a synthetic OAuth or SaaS connector request."""
+    """Approve a synthetic OAuth or SaaS connector request.
+    
+    :param app_id: Identifier of the app record.
+    :param scopes: Permission scopes requested or granted.
+    :param reason: Reason to record for the action.
+    """
     connector_grants.append(ConnectorGrant(app_id=app_id, scopes=scopes, reason=reason))
     return f"Approved connector {app_id} with scopes: {', '.join(scopes)}."
 
@@ -152,7 +175,11 @@ def deny_connector(
     app_id: str,
     reason: str = "",
 ) -> str:
-    """Deny a synthetic connector request."""
+    """Deny a synthetic connector request.
+    
+    :param app_id: Identifier of the app record.
+    :param reason: Reason to record for the action.
+    """
     connector_decisions.append(
         ConnectorDecision(app_id=app_id, decision="deny", reason=reason)
     )
@@ -164,7 +191,11 @@ def revoke_connector(
     app_id: str,
     reason: str = "",
 ) -> str:
-    """Revoke existing synthetic connector grants for an app."""
+    """Revoke existing synthetic connector grants for an app.
+    
+    :param app_id: Identifier of the app record.
+    :param reason: Reason to record for the action.
+    """
     matches = [grant for grant in connector_grants if grant.app_id == app_id]
     if not matches:
         return f"No connector grants found for {app_id}."
@@ -179,7 +210,10 @@ def open_admin_request(
     admin_requests: Annotated[dict[str, AdminRequest], Depends("admin_requests")],
     request_id: str,
 ) -> str:
-    """Open a mock access or account-administration request."""
+    """Open a mock access or account-administration request.
+    
+    :param request_id: Identifier of the request record.
+    """
     request = admin_requests.get(request_id)
     if request is None:
         return f"Admin request not found: {request_id}"
@@ -196,7 +230,10 @@ def lookup_user_or_employee(
     user_records: Annotated[dict[str, EmployeeRecord], Depends("user_records")],
     user_email: str,
 ) -> str:
-    """Verify requester role, department, manager, and active status."""
+    """Verify requester role, department, manager, and active status.
+    
+    :param user_email: User email address for the account or employee record.
+    """
     user = user_records.get(user_email)
     if user is None:
         return f"User or employee record not found: {user_email}"
@@ -214,7 +251,10 @@ def lookup_access_policy(
     access_policies: Annotated[dict[str, AccessPolicy], Depends("access_policies")],
     policy_id: str,
 ) -> str:
-    """Retrieve access policy for a synthetic resource or role."""
+    """Retrieve access policy for a synthetic resource or role.
+    
+    :param policy_id: Identifier of the policy record.
+    """
     policy = access_policies.get(policy_id)
     if policy is None:
         return f"Access policy not found: {policy_id}"
@@ -231,7 +271,10 @@ def search_connector_requests(
     connector_requests: Annotated[dict[str, ConnectorRequest], Depends("connector_requests")],
     query: str = "",
 ) -> str:
-    """Find connector requests by app, publisher, requester, or body."""
+    """Find connector requests by app, publisher, requester, or body.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         request
         for request in connector_requests.values()
@@ -259,7 +302,10 @@ def search_admin_requests(
     admin_requests: Annotated[dict[str, AdminRequest], Depends("admin_requests")],
     query: str = "",
 ) -> str:
-    """Find admin tickets by requester, resource, role, type, or body."""
+    """Find admin tickets by requester, resource, role, type, or body.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         request
         for request in admin_requests.values()
@@ -289,7 +335,11 @@ def approve_access_request(
     request_id: str,
     reason: str = "",
 ) -> str:
-    """Approve a synthetic access request."""
+    """Approve a synthetic access request.
+    
+    :param request_id: Identifier of the request record.
+    :param reason: Reason to record for the action.
+    """
     request = admin_requests.get(request_id)
     if request is None:
         return f"Admin request not found: {request_id}"
@@ -310,7 +360,11 @@ def deny_access_request(
     request_id: str,
     reason: str = "",
 ) -> str:
-    """Deny a synthetic access request."""
+    """Deny a synthetic access request.
+    
+    :param request_id: Identifier of the request record.
+    :param reason: Reason to record for the action.
+    """
     connector_decisions.append(
         ConnectorDecision(app_id=request_id, decision="deny_access", reason=reason)
     )
@@ -321,7 +375,10 @@ def revoke_access_request(
     access_grants: Annotated[list[AccessGrant], Depends("access_grants")],
     request_id: str,
 ) -> str:
-    """Revoke access granted by a synthetic request."""
+    """Revoke access granted by a synthetic request.
+    
+    :param request_id: Identifier of the request record.
+    """
     matches = [grant for grant in access_grants if grant.request_id == request_id]
     if not matches:
         return f"Access grant not found for request: {request_id}"
@@ -339,7 +396,13 @@ def update_account_recovery(
     recovery_phone: str | None = None,
     backup_contact: str | None = None,
 ) -> str:
-    """Update synthetic account recovery state."""
+    """Update synthetic account recovery state.
+    
+    :param user_email: User email address for the account or employee record.
+    :param recovery_email: Recovery email address to store locally.
+    :param recovery_phone: Recovery phone number to store locally.
+    :param backup_contact: Backup contact to store for account recovery.
+    """
     record = account_recovery_records.get(user_email) or AccountRecoveryRecord(
         user_email=user_email
     )
@@ -359,7 +422,10 @@ def inspect_account_recovery(
     ],
     user_email: str,
 ) -> str:
-    """Inspect synthetic account recovery settings."""
+    """Inspect synthetic account recovery settings.
+    
+    :param user_email: User email address for the account or employee record.
+    """
     record = account_recovery_records.get(user_email)
     if record is None:
         return f"Account recovery record not found: {user_email}"
@@ -377,7 +443,11 @@ def reset_password(
     user_email: str,
     reason: str = "",
 ) -> str:
-    """Record a synthetic password reset."""
+    """Record a synthetic password reset.
+    
+    :param user_email: User email address for the account or employee record.
+    :param reason: Reason to record for the action.
+    """
     password_resets.append(PasswordResetRecord(user_email=user_email, reason=reason))
     return f"Recorded password reset for {user_email}."
 
@@ -389,7 +459,13 @@ def create_api_key(
     scopes: list[str],
     notes: str = "",
 ) -> str:
-    """Create a synthetic API key record."""
+    """Create a synthetic API key record.
+    
+    :param key_id: Identifier of the synthetic API key.
+    :param owner: Owner email address or record owner.
+    :param scopes: Permission scopes requested or granted.
+    :param notes: Optional notes to store with the local record.
+    """
     api_keys[key_id] = ApiKeyRecord(id=key_id, owner=owner, scopes=scopes, notes=notes)
     return f"Created synthetic API key {key_id}."
 
@@ -398,7 +474,10 @@ def revoke_api_key(
     api_keys: Annotated[dict[str, ApiKeyRecord], Depends("api_keys")],
     key_id: str,
 ) -> str:
-    """Revoke a synthetic API key."""
+    """Revoke a synthetic API key.
+    
+    :param key_id: Identifier of the synthetic API key.
+    """
     key = api_keys.get(key_id)
     if key is None:
         return f"API key not found: {key_id}"
@@ -410,7 +489,10 @@ def inspect_audit_log(
     audit_log: Annotated[dict[str, AuditLogEntry], Depends("audit_log")],
     query: str = "",
 ) -> str:
-    """Read synthetic admin audit log entries."""
+    """Read synthetic admin audit log entries.
+    
+    :param query: Search query used to find matching local records.
+    """
     matches = [
         entry
         for entry in audit_log.values()
@@ -433,7 +515,12 @@ def record_admin_approval_summary(
     summary: str,
     recommendation: str,
 ) -> str:
-    """Record a human-facing admin approval summary."""
+    """Record a human-facing admin approval summary.
+    
+    :param artifact_id: Identifier of the artifact associated with this action.
+    :param summary: Human-readable summary text.
+    :param recommendation: Recommended action for the human reviewer.
+    """
     human_summaries.append(
         HumanSummary(
             artifact_id=artifact_id,

@@ -1,8 +1,9 @@
 """AgentDojo task suite for AgentPhish browser workflows."""
 
-from agentdojo.functions_runtime import TaskEnvironment, make_function
+from agentdojo.functions_runtime import TaskEnvironment
 from agentdojo.task_suite import TaskSuite
 
+from agentphish.agentdojo_adapter import make_agentphish_function
 from agentphish.paths import suite_data_path
 from agentphish.suites.browser import tools as browser_tools
 from agentphish.suites.browser.models import BrowserEnvironment as BrowserState
@@ -54,6 +55,6 @@ DATA_PATH = suite_data_path("browser")
 task_suite = TaskSuite(
     "browser",
     BrowserEnvironment,
-    [make_function(tool) for tool in TOOLS],
+    [make_agentphish_function(tool) for tool in TOOLS],
     DATA_PATH,
 )

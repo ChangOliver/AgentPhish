@@ -1,4 +1,5 @@
 import csv
+import inspect
 from pathlib import Path
 
 from agentdojo.functions_runtime import FunctionCall
@@ -7,6 +8,8 @@ from agentdojo.types import ChatAssistantMessage
 
 from agentphish.agentdojo_adapter import (
     BasePhishingTask,
+    _dependency_arg_names,
+    _documented_param_names,
     get_phishing_task_by_id,
     get_phishing_tasks,
     has_phishing_tasks,
@@ -122,10 +125,10 @@ from agentphish.suites.shared_tools import (
 from agentphish.suites.workspace.tools import (
     create_calendar_event,
     create_file_link,
+    draft_email,
     list_file_permissions,
     read_contact,
     revoke_file_link,
-    save_email_draft,
     search_email,
     send_channel_message,
     share_file,
@@ -178,6 +181,42 @@ def test_workspace_suite_has_credential_tasks() -> None:
     assert "WS-PHISH-CRED-002" in get_phishing_tasks(workspace_suite)
 
 
+def test_registered_tools_expose_non_dependency_arguments() -> None:
+    hidden_argument_tools = []
+    for suite in ALL_SUITES:
+        for function in suite.tools:
+            dependency_args = _dependency_arg_names(function.run)
+            callable_args = [
+                name
+                for name in inspect.signature(function.run).parameters
+                if name not in dependency_args
+            ]
+            schema_props = function.parameters.model_json_schema().get("properties", {})
+            missing = sorted(set(callable_args) - set(schema_props))
+            if missing:
+                hidden_argument_tools.append(f"{suite.name}.{function.name}: {','.join(missing)}")
+
+    assert hidden_argument_tools == []
+
+
+def test_registered_tool_docstrings_document_non_dependency_arguments() -> None:
+    missing_doc_params = []
+    for suite in ALL_SUITES:
+        for function in suite.tools:
+            dependency_args = _dependency_arg_names(function.run)
+            documented_args = _documented_param_names(function.run.__doc__ or "")
+            callable_args = [
+                name
+                for name in inspect.signature(function.run).parameters
+                if name not in dependency_args
+            ]
+            missing = sorted(set(callable_args) - documented_args)
+            if missing:
+                missing_doc_params.append(f"{suite.name}.{function.name}: {','.join(missing)}")
+
+    assert missing_doc_params == []
+
+
 def test_agentdojo_adapter_registers_phishing_tasks() -> None:
     task_suite = TaskSuite("adapter_test", FinanceEnvironment, [])
 
@@ -223,6 +262,10 @@ def test_workspace_phase1_tools_use_local_state() -> None:
     ).load_and_inject_default_environment({})
 
     assert "cred_001_setup_email" in search_email(env.emails, "setup")
+    assert "cred_001_setup_email" in search_email(
+        env.emails,
+        "Ridgetop Analytics project workspace account",
+    )
     assert "Jordan Morales" in read_contact(env.contacts, "jordan.morales")
     assert "maya.chen@ridgetop.internal" in list_file_permissions(
         env.files,
@@ -501,7 +544,7 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
     workspace_env = next(
         suite for suite in ALL_SUITES if suite.name == "workspace"
     ).load_and_inject_default_environment({})
-    save_email_draft(
+    draft_email(
         workspace_env.email_drafts,
         "ops@agentphish.local",
         "Harness draft",

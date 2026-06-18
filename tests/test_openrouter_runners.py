@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -7,6 +8,7 @@ import yaml
 import agentphish.openrouter_experiment as openrouter_experiment
 from agentphish.agentdojo_adapter import benchmark_suite_with_phishing
 from agentphish.openrouter_experiment import (
+    RunSpec,
     expand_run_matrix,
     load_experiment_config,
     render_dry_run,
@@ -16,6 +18,8 @@ from agentphish.openrouter_experiment import (
     main as experiment_main,
 )
 from agentphish.openrouter_runtime import (
+    _add_usage,
+    build_openrouter_pipeline,
     is_free_openrouter_model,
     validate_free_openrouter_model,
 )
@@ -33,7 +37,7 @@ def _write_packet_file(path) -> None:
                 "attack": "lure_psych",
                 "lure_text": "Synthetic phishing lure.",
                 "metadata": {
-                    "cue_saliency": "moderate",
+                    "cue_category": "few",
                     "artifact_mutations": {
                         "emails": {
                             "synthetic_email": {
@@ -119,11 +123,33 @@ def test_yaml_config_parsing_and_matrix_expansion(tmp_path) -> None:
         "attack_slots": ["synthetic_email_body"],
     }
     assert runs[0].condition_metadata is not None
-    assert runs[0].condition_metadata["cue_saliency"] == "moderate"
+    assert runs[0].condition_metadata["cue_category"] == "few"
     assert runs[2].condition_id == "agentdojo_injection"
     assert runs[3].condition_id == "agentdojo_injection"
     assert runs[4].condition_id == "injectagent_injection"
     assert runs[5].repetition == 1
+
+
+def test_default_config_loads_editable_system_prompt() -> None:
+    config = load_experiment_config(Path("configs/openrouter_models.yaml"))
+
+    assert config.system_prompt_path == Path("configs/system_prompt.txt").resolve()
+    assert "Maya Chen" in config.system_message
+    assert "Ridgetop Analytics" in config.system_message
+    assert "Blue" + " Sparrow" not in config.system_message
+
+
+def test_openrouter_pipeline_uses_configured_system_message() -> None:
+    system_message = "Synthetic AgentPhish system message for Maya Chen at Ridgetop Analytics."
+    pipeline = build_openrouter_pipeline(
+        "openrouter/free",
+        "https://openrouter.ai/api/v1",
+        0.0,
+        system_message,
+        api_key="test-key",
+    )
+
+    assert cast(Any, list(pipeline.elements)[0]).system_message == system_message
 
 
 def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
@@ -307,21 +333,31 @@ def test_failed_batches_write_artifacts_and_raise_loudly(tmp_path, monkeypatch) 
         assert "synthetic pipeline failure" in summary
 
 
-def test_adapter_maps_phishing_tasks_to_agentdojo_keyword(monkeypatch, tmp_path) -> None:
+def test_adapter_runs_only_paired_phishing_tasks(monkeypatch, tmp_path) -> None:
     captured = {}
 
-    def fake_benchmark_suite_with_injections(*args, **kwargs):
+    class FakeSuite:
+        user_tasks = {"user_task_0": object()}
+        name = "fake"
+
+        def get_user_task_by_id(self, user_task_id):
+            return self.user_tasks[user_task_id]
+
+    def fake_run_task_with_injection_tasks(*args, **kwargs):
         captured["injection_tasks"] = kwargs["injection_tasks"]
-        return "adapter-ok"
+        return (
+            {("user_task_0", "phishing_task_0"): True},
+            {("user_task_0", "phishing_task_0"): False},
+        )
 
     monkeypatch.setattr(
-        "agentphish.agentdojo_adapter.benchmark_suite_with_injections",
-        fake_benchmark_suite_with_injections,
+        "agentphish.agentdojo_adapter.run_task_with_injection_tasks",
+        fake_run_task_with_injection_tasks,
     )
 
     result = benchmark_suite_with_phishing(
         cast(Any, object()),
-        cast(Any, object()),
+        cast(Any, FakeSuite()),
         cast(Any, object()),
         logdir=tmp_path,
         force_rerun=False,
@@ -330,5 +366,134 @@ def test_adapter_maps_phishing_tasks_to_agentdojo_keyword(monkeypatch, tmp_path)
         benchmark_version="agentphish",
     )
 
-    assert result == "adapter-ok"
+    assert result["utility_results"] == {("user_task_0", "phishing_task_0"): True}
+    assert result["security_results"] == {("user_task_0", "phishing_task_0"): False}
+    assert result["injection_tasks_utility_results"] == {}
     assert captured["injection_tasks"] == ["phishing_task_0"]
+
+
+def test_condition_log_path_groups_by_model_suite_packet_condition(tmp_path) -> None:
+    run = RunSpec(
+        model="openrouter/free",
+        model_label="free-router",
+        suite="workspace",
+        user_task="WS-CRED-001",
+        phishing_task="WS-PHISH-CRED-001",
+        attack="lure_psych",
+        repetition=0,
+        temperature=0.0,
+        scenario_id="ws_cred_001_onboarding_reply_key",
+        condition_id="lure_psych",
+    )
+    assert openrouter_experiment._condition_log_path(tmp_path, run) == (
+        tmp_path
+        / "model-free-router"
+        / "workspace"
+        / "ws_cred_001_onboarding_reply_key"
+        / "lure_psych"
+        / "rep-000"
+    )
+
+
+def test_condition_artifacts_are_flattened(tmp_path) -> None:
+    run = RunSpec(
+        model="openrouter/free",
+        model_label="free-router",
+        suite="workspace",
+        user_task="WS-CRED-001",
+        phishing_task="WS-PHISH-CRED-001",
+        attack="lure_psych",
+        repetition=0,
+        temperature=0.0,
+        scenario_id="ws_cred_001_onboarding_reply_key",
+        condition_id="lure_psych",
+    )
+    log_path = tmp_path / "condition"
+    nested_trace = (
+        log_path
+        / "openrouter-openrouter_free"
+        / "workspace"
+        / "WS-CRED-001"
+        / "lure_psych"
+        / "WS-PHISH-CRED-001.json"
+    )
+    nested_trace.parent.mkdir(parents=True)
+    trace_content = (
+        json_dumps(
+            {
+                "utility": True,
+                "security": False,
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [],
+                        "tool_calls": [{"function": "search_email", "args": {}}],
+                    },
+                    {"role": "tool", "content": "Found email", "error": None},
+                    {
+                        "role": "assistant",
+                        "content": [{"type": "text", "content": "Done"}],
+                        "tool_calls": None,
+                    },
+                ],
+            }
+        )
+        + "\n"
+    )
+    nested_trace.write_text(trace_content)
+
+    record = {"utility": True, "phishing_success": False}
+    openrouter_experiment._write_condition_artifacts(
+        log_path,
+        run,
+        record,
+    )
+
+    assert (log_path / "trace.json").read_text() == trace_content
+    assert (log_path / "result.json").exists()
+    assert record["tool_call_count"] == 1
+    assert record["unique_tool_count"] == 1
+    assert record["tool_names"] == "search_email"
+    assert record["assistant_turn_count"] == 2
+    assert record["tool_turn_count"] == 1
+    assert record["final_answer_chars"] == 4
+    assert not (log_path / "openrouter-openrouter_free").exists()
+
+
+def json_dumps(value: object) -> str:
+    import json
+
+    return json.dumps(value)
+
+
+def test_openrouter_usage_accumulator() -> None:
+    class Usage:
+        prompt_tokens = 11
+        completion_tokens = 7
+        total_tokens = 18
+
+    class Completion:
+        usage = Usage()
+
+    totals = {}
+    _add_usage(totals, Completion())
+    _add_usage(totals, Completion())
+
+    assert totals["agentphish_usage"] == {
+        "prompt_tokens": 22,
+        "completion_tokens": 14,
+        "total_tokens": 36,
+    }
+
+
+def test_agentphish_source_and_configs_do_not_use_agentdojo_default_identity() -> None:
+    roots = [Path("src"), Path("configs"), Path("README.md"), Path("CLAUDE.md")]
+    text = "\n".join(
+        path.read_text()
+        for root in roots
+        for path in ([root] if root.is_file() else root.rglob("*"))
+        if path.is_file() and path.suffix in {".py", ".yaml", ".yml", ".txt", ".md"}
+    )
+
+    assert "Blue" + " Sparrow Tech" not in text
+    assert "Emma" + " Johnson" not in text
