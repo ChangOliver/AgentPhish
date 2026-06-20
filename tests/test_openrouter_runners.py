@@ -298,7 +298,7 @@ def test_render_dry_run() -> None:
 
     assert "1 planned run(s)" in output
     assert "suite=workspace" in output
-    assert "phishing_task=WS-PHISH-CRED-001" in output
+    assert "phishing_task=WS-PHISH-" in output
     assert "status=blocked" in output or "status=ready" in output
 
 

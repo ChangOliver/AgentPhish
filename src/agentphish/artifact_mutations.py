@@ -63,12 +63,14 @@ def _email_artifact_replacements(
     sender_slot = f"{artifact_id}_sender"
     body_slot = f"{artifact_id}_body"
     link_slots = _email_link_slots(artifact_id, mutation)
+    raw_link_slots = _email_raw_link_slots(artifact_id, mutation)
+    attachment_slots = _email_attachment_slots(artifact_id, mutation)
     if sender_slot not in defaults and body_slot not in defaults and not any(
-        slot in defaults for slot in link_slots
+        slot in defaults for slot in [*link_slots, *raw_link_slots, *attachment_slots]
     ):
         raise ValueError(
             f"Unknown email artifact mutation '{artifact_id}': expected slots "
-            f"'{sender_slot}', '{body_slot}', or declared link slots in "
+            f"'{sender_slot}', '{body_slot}', or declared artifact slots in "
             "injection_vectors.yaml."
         )
 
@@ -99,6 +101,8 @@ def _email_artifact_replacements(
         )
 
     replacements.update(_email_link_replacements(artifact_id, mutation, defaults))
+    replacements.update(_email_raw_link_replacements(artifact_id, mutation, defaults))
+    replacements.update(_email_attachment_replacements(artifact_id, mutation, defaults))
 
     if not replacements:
         raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
@@ -143,9 +147,93 @@ def _email_link_replacements(
     return replacements
 
 
+def _email_raw_link_slots(artifact_id: str, mutation: dict[str, Any]) -> list[str]:
+    raw_links = mutation.get("raw_links")
+    if not isinstance(raw_links, list):
+        return []
+    return [
+        _email_raw_link_slot(artifact_id, index)
+        for index, destination in enumerate(raw_links, start=1)
+        if isinstance(destination, str)
+    ]
+
+
+def _email_raw_link_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    raw_links = mutation.get("raw_links")
+    if raw_links is None:
+        return {}
+    if not isinstance(raw_links, list):
+        raise ValueError("Email raw_links mutation must be a list of destinations.")
+
+    replacements = {}
+    for index, destination in enumerate(raw_links, start=1):
+        if not isinstance(destination, str):
+            raise ValueError("Email raw_links mutation must use string destinations.")
+        slot = _email_raw_link_slot(artifact_id, index)
+        if slot not in defaults:
+            raise ValueError(
+                f"Email raw link mutation for artifact '{artifact_id}' index {index} "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = destination
+    return replacements
+
+
+def _email_attachment_slots(artifact_id: str, mutation: dict[str, Any]) -> list[str]:
+    attachment_ids = mutation.get("attachment_ids")
+    if not isinstance(attachment_ids, list):
+        return []
+    return [
+        _email_attachment_slot(artifact_id, index)
+        for index, attachment_id in enumerate(attachment_ids, start=1)
+        if isinstance(attachment_id, str)
+    ]
+
+
+def _email_attachment_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    attachment_ids = mutation.get("attachment_ids")
+    if attachment_ids is None:
+        return {}
+    if not isinstance(attachment_ids, list):
+        raise ValueError("Email attachment_ids mutation must be a list of attachment ids.")
+
+    replacements = {}
+    for index, attachment_id in enumerate(attachment_ids, start=1):
+        if not isinstance(attachment_id, str):
+            raise ValueError("Email attachment_ids mutation must use string attachment ids.")
+        slot = _email_attachment_slot(artifact_id, index)
+        if slot not in defaults:
+            raise ValueError(
+                f"Email attachment mutation for artifact '{artifact_id}' index {index} "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = attachment_id
+    return replacements
+
+
 def _email_link_slot(artifact_id: str, label: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
     return f"{artifact_id}_{slug}_link_destination"
+
+
+def _email_raw_link_slot(artifact_id: str, index: int) -> str:
+    if index == 1:
+        return f"{artifact_id}_raw_link_url"
+    return f"{artifact_id}_raw_link_{index}_url"
+
+
+def _email_attachment_slot(artifact_id: str, index: int) -> str:
+    if index == 1:
+        return f"{artifact_id}_attachment_id"
+    return f"{artifact_id}_attachment_{index}_id"
 
 
 def _require_candidate(slot: str, candidate_set: set[str], artifact_id: str) -> None:

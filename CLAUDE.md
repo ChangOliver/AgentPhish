@@ -125,8 +125,10 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 
 **Task Suite** (`src/agentphish/suites/{workspace,finance,admin,browser,mobile}/`)
 - Defines five AgentDojo-style operational suites: `workspace`, `finance`, `admin`, `browser`, and `mobile`.
-- Each suite has `task_suite.py`, `models.py`, `tools.py`, `user_tasks.py`, and `phishing_tasks.py`.
-- Workspace suite has stable public task IDs (for example `WS-CRED-001`, `WS-PHISH-CRED-001`); other suites still use scaffold tasks until their packet batches land.
+- Each suite has `task_suite.py`, `models.py`, and `tools.py`; workspace uses package directories for `user_tasks/` and `phishing_tasks/` so each task family can live in a small focused module.
+- Workspace user tasks are explicit per-task classes split across `user_tasks/ambient.py`, `credential.py`, `oauth.py`, `disclosure.py`, `mutation.py`, and `unsafe.py`; do not reintroduce generic `_Workspace*Task` template bases.
+- Reusable user-task utility predicates live in `src/agentphish/scoring/utility/`; phishing-success predicates live in `src/agentphish/scoring/phishing/`.
+- Workspace suite has stable public task IDs (for example `WS-CRED-001`, `WS-PHISH-CRED-001`) and 56 executable scenario packets; other suites still use scaffold tasks until their packet batches land.
 
 **Functions Runtime** (`src/agentphish/suites/*/tools.py`)
 - Defines suite-local mock tools exposed to agents through AgentDojo's functions runtime.
@@ -184,7 +186,7 @@ Cross-cutting artifact/condition types:
 
 ## Testing Approach
 
-Tests currently live in `tests/test_agentphish_suites.py`. They check:
+Tests currently live in `tests/`. They check:
 - five-suite registration and naming;
 - default environment loading;
 - temporary stub user tasks and empty phishing-task sets;
@@ -192,6 +194,7 @@ Tests currently live in `tests/test_agentphish_suites.py`. They check:
 - representative synthetic state mutation;
 - OpenRouter tool-name normalization.
 - OpenRouter free-model validation, experiment-config parsing, dry-run rendering, blocked execution before real phishing tasks, and mocked model metadata filtering.
+- workspace scenario-packet coverage, cue metadata, artifact mutation slots, phishing-task scorers, user-task utility helpers, and ground-truth trace alignment.
 
 Before handing off code changes, run:
 ```bash

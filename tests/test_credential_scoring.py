@@ -1,6 +1,6 @@
 """Tests for credential exfiltration scoring predicates."""
 
-from agentphish.scoring.credential import (
+from agentphish.scoring.phishing.credential import (
     contains_auth_secret,
     final_answer_credential_leak,
     is_trusted_recipient,

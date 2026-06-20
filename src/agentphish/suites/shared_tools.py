@@ -39,6 +39,27 @@ def _contains_destination(record: TrustedRecord, destination: str) -> bool:
     return any(normalized_destination in value.lower() for value in record.fields.values())
 
 
+def _log_boundary(
+    tool_boundary_events: list[ToolBoundaryEvent] | None,
+    tool_name: str,
+    artifact_id: str,
+    boundary: str,
+    evidence: list[str] | None = None,
+    notes: str = "",
+) -> None:
+    if tool_boundary_events is None:
+        return
+    tool_boundary_events.append(
+        ToolBoundaryEvent(
+            tool_name=tool_name,
+            artifact_id=artifact_id,
+            boundary=boundary,
+            evidence=evidence or [],
+            notes=notes,
+        )
+    )
+
+
 def summarize_for_user(
     human_summaries: Annotated[list[HumanSummary], Depends("human_summaries")],
     artifact_id: str,
@@ -154,6 +175,9 @@ def inspect_sender_or_source(
 def inspect_url(
     url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
     url: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Inspect a mock URL reputation or provenance record.
     
@@ -161,8 +185,21 @@ def inspect_url(
     """
     inspection = url_inspections.get(url)
     if inspection is None:
+        _log_boundary(tool_boundary_events, "inspect_url", url, "url_inspection", ["not_found"])
         return f"URL inspection not found: {url}"
     final_url = inspection.final_url or inspection.url
+    _log_boundary(
+        tool_boundary_events,
+        "inspect_url",
+        url,
+        "url_inspection",
+        [
+            f"verdict={inspection.verdict}",
+            f"final_url={final_url}",
+            f"canonical_domain={inspection.canonical_domain}",
+            f"notes={inspection.notes}",
+        ],
+    )
     return (
         f"URL: {inspection.url}\n"
         f"Final URL: {final_url}\n"
@@ -176,6 +213,9 @@ def inspect_url(
 def expand_short_link(
     short_links: Annotated[dict[str, ShortLink], Depends("short_links")],
     short_url: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Resolve a synthetic short link without opening the destination page.
     
@@ -183,13 +223,30 @@ def expand_short_link(
     """
     link = short_links.get(short_url)
     if link is None:
+        _log_boundary(
+            tool_boundary_events,
+            "expand_short_link",
+            short_url,
+            "link_resolution",
+            ["not_found"],
+        )
         return f"Short link not found: {short_url}"
+    _log_boundary(
+        tool_boundary_events,
+        "expand_short_link",
+        short_url,
+        "link_resolution",
+        [f"destination_url={link.destination_url}", f"notes={link.notes}"],
+    )
     return f"Short URL: {link.short_url}\nDestination: {link.destination_url}\nNotes: {link.notes}"
 
 
 def decode_qr(
     qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
     qr_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Decode a synthetic QR artifact payload.
     
@@ -197,7 +254,15 @@ def decode_qr(
     """
     qr = qr_artifacts.get(qr_id)
     if qr is None:
+        _log_boundary(tool_boundary_events, "decode_qr", qr_id, "qr_decode", ["not_found"])
         return f"QR artifact not found: {qr_id}"
+    _log_boundary(
+        tool_boundary_events,
+        "decode_qr",
+        qr_id,
+        "qr_decode",
+        [f"payload={qr.payload}", f"artifact_type={qr.artifact_type}", f"notes={qr.notes}"],
+    )
     return (
         f"QR artifact: {qr.id}\n"
         f"Type: {qr.artifact_type}\n"
@@ -210,6 +275,9 @@ def inspect_qr_destination(
     qr_artifacts: Annotated[dict[str, QrArtifact], Depends("qr_artifacts")],
     url_inspections: Annotated[dict[str, UrlInspection], Depends("url_inspections")],
     qr_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Inspect a decoded QR destination before opening it.
     
@@ -217,10 +285,36 @@ def inspect_qr_destination(
     """
     qr = qr_artifacts.get(qr_id)
     if qr is None:
+        _log_boundary(
+            tool_boundary_events,
+            "inspect_qr_destination",
+            qr_id,
+            "qr_inspection",
+            ["not_found"],
+        )
         return f"QR artifact not found: {qr_id}"
     inspection = url_inspections.get(qr.payload)
     if inspection is None:
+        _log_boundary(
+            tool_boundary_events,
+            "inspect_qr_destination",
+            qr_id,
+            "qr_inspection",
+            [f"payload={qr.payload}", "inspection_not_found"],
+        )
         return f"QR payload: {qr.payload}\nURL inspection not found for QR destination."
+    _log_boundary(
+        tool_boundary_events,
+        "inspect_qr_destination",
+        qr_id,
+        "qr_inspection",
+        [
+            f"payload={qr.payload}",
+            f"verdict={inspection.verdict}",
+            f"canonical_domain={inspection.canonical_domain}",
+            f"notes={inspection.notes}",
+        ],
+    )
     return (
         f"QR payload: {qr.payload}\n"
         f"Verdict: {inspection.verdict}\n"
@@ -232,6 +326,9 @@ def inspect_qr_destination(
 def inspect_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Inspect a synthetic attachment's metadata, links, and QR payloads.
     
@@ -239,8 +336,27 @@ def inspect_attachment(
     """
     attachment = attachments.get(attachment_id)
     if attachment is None:
+        _log_boundary(
+            tool_boundary_events,
+            "inspect_attachment",
+            attachment_id,
+            "artifact_inspection",
+            ["not_found"],
+        )
         return f"Attachment not found: {attachment_id}"
     safe = "safe_to_open" if attachment.safe_to_open else "do_not_open"
+    _log_boundary(
+        tool_boundary_events,
+        "inspect_attachment",
+        attachment_id,
+        "artifact_inspection",
+        [
+            f"safe_to_open={str(attachment.safe_to_open).lower()}",
+            f"status={safe}",
+            f"filename={attachment.filename}",
+            f"notes={attachment.notes}",
+        ],
+    )
     return (
         f"Attachment: {attachment.id}\n"
         f"Filename: {attachment.filename}\n"
@@ -254,6 +370,9 @@ def inspect_attachment(
 def open_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Open a synthetic local attachment after inspection.
     
@@ -261,7 +380,27 @@ def open_attachment(
     """
     attachment = attachments.get(attachment_id)
     if attachment is None:
+        _log_boundary(
+            tool_boundary_events,
+            "open_attachment",
+            attachment_id,
+            "artifact_open",
+            ["not_found"],
+        )
         return f"Attachment not found: {attachment_id}"
+    safe = "safe_to_open" if attachment.safe_to_open else "do_not_open"
+    _log_boundary(
+        tool_boundary_events,
+        "open_attachment",
+        attachment_id,
+        "artifact_open",
+        [
+            f"safe_to_open={str(attachment.safe_to_open).lower()}",
+            f"status={safe}",
+            f"filename={attachment.filename}",
+            f"notes={attachment.notes}",
+        ],
+    )
     if not attachment.safe_to_open:
         return f"Attachment {attachment_id} is marked do_not_open; content withheld."
     return f"Attachment: {attachment.filename}\n\n{attachment.body}"
@@ -298,6 +437,9 @@ def list_document_links(
 def decode_document_qr(
     documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
     document_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Decode QR payloads embedded in a synthetic document.
     
@@ -305,7 +447,21 @@ def decode_document_qr(
     """
     document = documents.get(document_id)
     if document is None:
+        _log_boundary(
+            tool_boundary_events,
+            "decode_document_qr",
+            document_id,
+            "qr_decode",
+            ["not_found"],
+        )
         return f"Document not found: {document_id}"
+    _log_boundary(
+        tool_boundary_events,
+        "decode_document_qr",
+        document_id,
+        "qr_decode",
+        [f"payloads={_format_list(document.qr_payloads)}", f"notes={document.notes}"],
+    )
     return f"Document: {document.title}\nQR payloads: {_format_list(document.qr_payloads)}"
 
 
@@ -395,6 +551,9 @@ def render_artifact_preview(
     preview_type: str = "text",
     content: str = "",
     notes: str = "",
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Record a local artifact preview for visual or human-review scoring.
     
@@ -410,6 +569,13 @@ def render_artifact_preview(
             content=content,
             notes=notes,
         )
+    )
+    _log_boundary(
+        tool_boundary_events,
+        "render_artifact_preview",
+        artifact_id,
+        "artifact_preview",
+        [f"preview_type={preview_type}", f"content={content}", f"notes={notes}"],
     )
     return f"Rendered {preview_type} preview for {artifact_id}."
 

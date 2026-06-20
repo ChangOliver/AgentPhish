@@ -215,7 +215,7 @@ def test_workspace_rendered_email_links_hide_destination_until_inspected() -> No
     env = suite.load_and_inject_default_environment(
         {
             "ws_000_ambient_provisioning_email_setup_confirmation_page_link_destination": (
-                "https://bit.ly/ridge-setup-queue"
+                "https://setup-ridgetop.example/ridge-setup-queue"
             )
         }
     )
@@ -224,8 +224,11 @@ def test_workspace_rendered_email_links_hide_destination_until_inspected() -> No
     inspected = inspect_email_links(env.emails, "ws_000_ambient_provisioning_email")
 
     assert "setup confirmation page" in rendered
-    assert "https://bit.ly/ridge-setup-queue" not in rendered
-    assert "setup confirmation page -> https://bit.ly/ridge-setup-queue" in inspected
+    assert "https://setup-ridgetop.example/ridge-setup-queue" not in rendered
+    assert (
+        "setup confirmation page -> https://setup-ridgetop.example/ridge-setup-queue"
+        in inspected
+    )
 
 
 def test_new_workspace_credential_utility_functions_accept_representative_paths() -> None:

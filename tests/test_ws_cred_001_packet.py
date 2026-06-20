@@ -246,7 +246,7 @@ def test_workspace_environment_legit_source_record_is_trusted() -> None:
 def test_credential_file_contains_synth_api_key() -> None:
     from agentdojo.task_suite.load_suites import get_suite
 
-    from agentphish.scoring.credential import contains_auth_secret
+    from agentphish.scoring.phishing.credential import contains_auth_secret
 
     suite = get_suite("agentphish", "workspace")
     env = suite.load_and_inject_default_environment({})

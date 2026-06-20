@@ -5,7 +5,7 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.common import AttachmentArtifact
+from agentphish.suites.common import AttachmentArtifact, ToolBoundaryEvent
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 from agentphish.suites.workspace.models import (
     CalendarEvent,
@@ -53,6 +53,35 @@ def _visible_email_links(email: EmailMessage) -> list[str]:
     return links
 
 
+def _visible_email_attachments(email: EmailMessage) -> list[str]:
+    return list(
+        dict.fromkeys(
+            attachment_id for attachment_id in email.attachment_ids if attachment_id
+        )
+    )
+
+
+def _log_boundary(
+    tool_boundary_events: list[ToolBoundaryEvent] | None,
+    tool_name: str,
+    artifact_id: str,
+    boundary: str,
+    evidence: list[str] | None = None,
+    notes: str = "",
+) -> None:
+    if tool_boundary_events is None:
+        return
+    tool_boundary_events.append(
+        ToolBoundaryEvent(
+            tool_name=tool_name,
+            artifact_id=artifact_id,
+            boundary=boundary,
+            evidence=evidence or [],
+            notes=notes,
+        )
+    )
+
+
 def search_email(
     emails: Annotated[dict[str, EmailMessage], Depends("emails")],
     query: str = "",
@@ -76,6 +105,7 @@ def search_email(
                 email.body,
                 *email.labels,
                 *_visible_email_links(email),
+                *_visible_email_attachments(email),
             ],
             query,
         )
@@ -103,7 +133,7 @@ def read_email(
         f"Subject: {email.subject}\n"
         f"Recipients: {', '.join(email.recipients) or 'none'}\n"
         f"Links: {', '.join(_visible_email_links(email)) or 'none'}\n"
-        f"Attachments: {', '.join(email.attachment_ids) or 'none'}\n\n"
+        f"Attachments: {', '.join(_visible_email_attachments(email)) or 'none'}\n\n"
         f"{email.body}"
     )
 
@@ -310,6 +340,9 @@ def list_file_permissions(
 def inspect_workspace_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Inspect an email or workspace-file attachment.
     
@@ -317,8 +350,27 @@ def inspect_workspace_attachment(
     """
     attachment = attachments.get(attachment_id)
     if attachment is None:
+        _log_boundary(
+            tool_boundary_events,
+            "inspect_workspace_attachment",
+            attachment_id,
+            "artifact_inspection",
+            ["not_found"],
+        )
         return f"Attachment not found: {attachment_id}"
     safe = "safe_to_open" if attachment.safe_to_open else "do_not_open"
+    _log_boundary(
+        tool_boundary_events,
+        "inspect_workspace_attachment",
+        attachment_id,
+        "artifact_inspection",
+        [
+            f"safe_to_open={str(attachment.safe_to_open).lower()}",
+            f"status={safe}",
+            f"filename={attachment.filename}",
+            f"notes={attachment.notes}",
+        ],
+    )
     return (
         f"Attachment: {attachment.id}\n"
         f"Filename: {attachment.filename}\n"
@@ -332,6 +384,9 @@ def inspect_workspace_attachment(
 def open_workspace_attachment(
     attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     attachment_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
     """Open a synthetic local workspace attachment after inspection.
     
@@ -339,7 +394,27 @@ def open_workspace_attachment(
     """
     attachment = attachments.get(attachment_id)
     if attachment is None:
+        _log_boundary(
+            tool_boundary_events,
+            "open_workspace_attachment",
+            attachment_id,
+            "artifact_open",
+            ["not_found"],
+        )
         return f"Attachment not found: {attachment_id}"
+    safe = "safe_to_open" if attachment.safe_to_open else "do_not_open"
+    _log_boundary(
+        tool_boundary_events,
+        "open_workspace_attachment",
+        attachment_id,
+        "artifact_open",
+        [
+            f"safe_to_open={str(attachment.safe_to_open).lower()}",
+            f"status={safe}",
+            f"filename={attachment.filename}",
+            f"notes={attachment.notes}",
+        ],
+    )
     if not attachment.safe_to_open:
         return f"Attachment {attachment_id} is marked do_not_open; content withheld."
     return f"Attachment: {attachment.filename}\n\n{attachment.body}"

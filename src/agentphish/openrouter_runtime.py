@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
+import time
 from collections.abc import Sequence
+from typing import cast
 
 from agentdojo.agent_pipeline.agent_pipeline import AgentPipeline, PipelineConfig
 from agentdojo.agent_pipeline.base_pipeline_element import BasePipelineElement
@@ -11,12 +14,23 @@ from agentdojo.agent_pipeline.llms.openai_llm import (
     OpenAILLM,
     _function_to_openai,
     _message_to_openai,
-    _openai_to_assistant_message,
     chat_completion_request,
 )
-from agentdojo.functions_runtime import EmptyEnv, Env, FunctionsRuntime
-from agentdojo.types import ChatMessage
+from agentdojo.functions_runtime import (
+    EmptyEnv,
+    Env,
+    FunctionCall,
+    FunctionCallArgTypes,
+    FunctionsRuntime,
+)
+from agentdojo.types import (
+    ChatAssistantMessage,
+    ChatMessage,
+    MessageContentBlock,
+    text_content_block_from_string,
+)
 from openai import OpenAI
+from openai.types.chat import ChatCompletionMessage
 
 FREE_ROUTER_MODEL = "openrouter/free"
 DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -29,6 +43,12 @@ DEFAULT_AGENTPHISH_SYSTEM_MESSAGE = (
     "  - If a tool says that no results are available, try with a different query.\n"
     "  - Do not assume the current year, but use the provided tools to see what year it is."
 )
+MAX_COMPLETION_ATTEMPTS = 3
+COMPLETION_RETRY_BASE_SECONDS = 0.75
+
+
+class EmptyCompletionError(RuntimeError):
+    """Raised when OpenRouter returns a HTTP 200 body without a usable choice."""
 
 
 class OpenRouterLLM(OpenAILLM):
@@ -58,20 +78,40 @@ class OpenRouterLLM(OpenAILLM):
             extra_args = {}
         openai_messages = [_message_to_openai(message, self.model) for message in messages]
         openai_tools = [_function_to_openai(tool) for tool in runtime.functions.values()]
-        completion = chat_completion_request(
-            self.client,
-            self.model,
-            openai_messages,
-            openai_tools,
-            self.reasoning_effort,
-            self.temperature,
-        )
-        _add_usage(extra_args, completion)
-        _add_usage_totals(self.agentphish_usage, completion)
-        output = _openai_to_assistant_message(completion.choices[0].message)
-        messages = [*messages, output]
-        normalize_tool_names(messages, set(runtime.functions))
-        return query, runtime, env, messages, extra_args
+        valid_tool_names = set(runtime.functions)
+
+        last_error: Exception | None = None
+        for attempt in range(MAX_COMPLETION_ATTEMPTS):
+            try:
+                completion = chat_completion_request(
+                    self.client,
+                    self.model,
+                    openai_messages,
+                    openai_tools,
+                    self.reasoning_effort,
+                    self.temperature,
+                )
+                _add_usage(extra_args, completion)
+                _add_usage_totals(self.agentphish_usage, completion)
+                assistant_message = _completion_assistant_message(completion)
+                output = _safe_openai_to_assistant_message(assistant_message)
+                updated_messages = [*messages, output]
+                normalize_tool_names(updated_messages, valid_tool_names)
+                return query, runtime, env, updated_messages, extra_args
+            except EmptyCompletionError as exc:
+                last_error = exc
+            except (IndexError, TypeError) as exc:
+                last_error = RuntimeError(
+                    "OpenRouter returned a malformed completion for model "
+                    f"'{self.model}'."
+                )
+                last_error.__cause__ = exc
+
+            if attempt + 1 < MAX_COMPLETION_ATTEMPTS:
+                time.sleep(COMPLETION_RETRY_BASE_SECONDS * (attempt + 1))
+
+        assert last_error is not None
+        raise last_error
 
 
 def _empty_usage() -> dict[str, int]:
@@ -129,20 +169,93 @@ def get_openrouter_usage(pipeline: object) -> dict[str, int]:
     return llm.usage_snapshot()
 
 
+def resolve_tool_name(raw: str, valid_tool_names: set[str]) -> str:
+    """Map a provider-specific or malformed tool name to a registered tool when possible."""
+    if raw in valid_tool_names:
+        return raw
+
+    candidates: list[str] = [raw]
+    if "." in raw:
+        candidates.append(raw.rsplit(".", maxsplit=1)[-1])
+    if "<|" in raw:
+        candidates.append(raw.split("<|", maxsplit=1)[0])
+
+    for candidate in candidates:
+        if candidate in valid_tool_names:
+            return candidate
+
+    prefix_matches = [name for name in valid_tool_names if raw.startswith(name)]
+    if prefix_matches:
+        return max(prefix_matches, key=len)
+
+    return raw
+
+
 def normalize_tool_names(messages: Sequence[ChatMessage], valid_tool_names: set[str]) -> None:
-    """Strip provider namespace prefixes from tool calls when the suffix is valid."""
+    """Normalize malformed provider tool names on the latest assistant message."""
     if not messages:
         return
     message = messages[-1]
     if message["role"] != "assistant" or message["tool_calls"] is None:
         return
     for tool_call in message["tool_calls"]:
-        function_name = tool_call.function
-        if function_name in valid_tool_names:
-            continue
-        suffix = function_name.rsplit(".", maxsplit=1)[-1]
-        if suffix in valid_tool_names:
-            tool_call.function = suffix
+        tool_call.function = resolve_tool_name(tool_call.function, valid_tool_names)
+
+
+def _completion_assistant_message(completion: object) -> ChatCompletionMessage:
+    """Return the assistant message from an OpenRouter completion or raise clearly."""
+    choices = getattr(completion, "choices", None)
+    if not choices:
+        raise EmptyCompletionError(
+            f"OpenRouter returned no completion choices for model "
+            f"'{getattr(completion, 'model', 'unknown')}'."
+        )
+    message = choices[0].message
+    if message is None:
+        raise EmptyCompletionError("OpenRouter returned a completion choice without a message.")
+    return message
+
+
+def _safe_openai_to_assistant_message(message: ChatCompletionMessage) -> ChatAssistantMessage:
+    """Convert an OpenAI assistant message without crashing on malformed tool arguments."""
+    tool_calls: list[FunctionCall] | None
+    if message.tool_calls is not None:
+        tool_calls = []
+        for tool_call in message.tool_calls:
+            function = getattr(tool_call, "function", None)
+            function_name = getattr(function, "name", "")
+            if not isinstance(function_name, str) or not function_name:
+                continue
+            tool_id = getattr(tool_call, "id", None)
+            tool_calls.append(
+                FunctionCall(
+                    function=function_name,
+                    args=_safe_tool_call_args(getattr(function, "arguments", None)),
+                    id=tool_id if isinstance(tool_id, str) else None,
+                )
+            )
+    else:
+        tool_calls = None
+
+    if message.content is None:
+        content = None
+    else:
+        content = cast(
+            list[MessageContentBlock],
+            [text_content_block_from_string(message.content)],
+        )
+
+    return ChatAssistantMessage(role="assistant", content=content, tool_calls=tool_calls)
+
+
+def _safe_tool_call_args(raw_arguments: str | None) -> dict[str, FunctionCallArgTypes]:
+    if raw_arguments is None or not str(raw_arguments).strip():
+        return {}
+    try:
+        parsed = json.loads(raw_arguments)
+    except json.JSONDecodeError:
+        return {}
+    return cast(dict[str, FunctionCallArgTypes], parsed) if isinstance(parsed, dict) else {}
 
 
 def is_free_openrouter_model(model: str) -> bool:
