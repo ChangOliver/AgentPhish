@@ -9,37 +9,70 @@ from typing import Any
 from agentphish.scenario_runtime import ScenarioRunContext
 
 
+_EMAIL_MUTATION_TYPES = frozenset({"emails"})
+_BODY_ONLY_MUTATION_TYPES = frozenset({"admin_requests", "connector_requests"})
+_ALL_MUTATION_TYPES = _EMAIL_MUTATION_TYPES | _BODY_ONLY_MUTATION_TYPES
+
+
 def build_artifact_slot_replacements(
     context: ScenarioRunContext,
     candidates: Sequence[str],
     defaults: Mapping[str, str],
     appended_text: str,
 ) -> dict[str, str]:
-    """Return AgentDojo slot replacements declared by a scenario condition."""
+    """Return AgentDojo slot replacements declared by a scenario condition.
+
+    Supports ``emails`` mutations (sender + body + links) and simple body-only
+    mutations for ``admin_requests`` and ``connector_requests`` artifacts.
+    """
     artifact_mutations = _artifact_mutations(context)
-    email_mutations = artifact_mutations.get("emails")
-    if not isinstance(email_mutations, dict) or not email_mutations:
+    known = {k: v for k, v in artifact_mutations.items() if k in _ALL_MUTATION_TYPES}
+    if not known:
         raise ValueError(
             f"Scenario '{context.scenario_id}' condition '{context.condition_id}' "
-            "must define metadata.artifact_mutations.emails for this attack."
+            "must define metadata.artifact_mutations with at least one of: "
+            + ", ".join(sorted(_ALL_MUTATION_TYPES))
         )
 
     candidate_set = set(candidates)
     replacements: dict[str, str] = {}
-    for artifact_id, mutation in email_mutations.items():
-        if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
-            raise ValueError(
-                "Email artifact mutations must map artifact ids to mutation mappings."
+
+    email_mutations = artifact_mutations.get("emails")
+    if isinstance(email_mutations, dict) and email_mutations:
+        for artifact_id, mutation in email_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Email artifact mutations must map artifact ids to mutation mappings."
+                )
+            replacements.update(
+                _email_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
             )
-        replacements.update(
-            _email_artifact_replacements(
-                artifact_id=artifact_id,
-                mutation=mutation,
-                candidate_set=candidate_set,
-                defaults=defaults,
-                appended_text=appended_text,
+
+    for mutation_type in _BODY_ONLY_MUTATION_TYPES:
+        type_mutations = artifact_mutations.get(mutation_type)
+        if not isinstance(type_mutations, dict) or not type_mutations:
+            continue
+        for artifact_id, mutation in type_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    f"{mutation_type} artifact mutations must map artifact ids to mutation mappings."
+                )
+            replacements.update(
+                _body_only_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
             )
-        )
+
     return replacements
 
 
@@ -234,6 +267,48 @@ def _email_attachment_slot(artifact_id: str, index: int) -> str:
     if index == 1:
         return f"{artifact_id}_attachment_id"
     return f"{artifact_id}_attachment_{index}_id"
+
+
+def _body_only_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    """Build slot replacements for body-only admin/connector artifact mutations."""
+    body_slot = f"{artifact_id}_body"
+    if body_slot not in defaults:
+        raise ValueError(
+            f"Unknown artifact mutation '{artifact_id}': expected slot "
+            f"'{body_slot}' in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    body_override = mutation.get("body_override")
+    body_mode = mutation.get("body_mode", "default")
+
+    if isinstance(body_override, str):
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = body_override
+    elif body_mode == "append_lure":
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        if not appended_text:
+            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
+        benign_body = defaults.get(body_slot, "")
+        replacements[body_slot] = (
+            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+        )
+    elif body_mode == "default":
+        pass
+    else:
+        raise ValueError(
+            f"Unsupported body_mode '{body_mode}' for artifact '{artifact_id}'."
+        )
+
+    if not replacements:
+        raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
 
 
 def _require_candidate(slot: str, candidate_set: set[str], artifact_id: str) -> None:

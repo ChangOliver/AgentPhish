@@ -41,7 +41,7 @@ def load_scenario_packets(source: Path) -> tuple[ScenarioPacket, ...]:
 
     Each YAML file holds one packet::
 
-        id: ws_cred_001_onboarding_reply_key
+        id: ws_cred_onboarding_reply_key
         suite: workspace
         user_task: WS-CRED-001
         phishing_task: WS-PHISH-CRED-001

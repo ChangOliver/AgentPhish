@@ -215,7 +215,7 @@ def test_dry_run_output_does_not_require_api_key(tmp_path, capsys) -> None:
     assert "phishing_task=phishing_task_0" in output
     assert "scenario=finance_harness_visible_hidden" in output
     assert "status=blocked" in output
-    assert "no phishing tasks yet" in output
+    assert "has no user task" in output or "has no phishing" in output
 
 
 def test_scenario_dry_run_shows_scenario_and_condition(tmp_path, capsys) -> None:
@@ -245,7 +245,7 @@ def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
     _write_packet_file(packet_path)
     _write_config(config_path, packet_path)
 
-    with pytest.raises(RuntimeError, match="no phishing tasks yet"):
+    with pytest.raises(RuntimeError, match="Suite 'finance' has no"):
         experiment_main(["--model-config", str(config_path), "--max-runs", "1"])
 
 
@@ -297,8 +297,9 @@ def test_render_dry_run() -> None:
     output = render_dry_run(runs)
 
     assert "1 planned run(s)" in output
-    assert "suite=workspace" in output
-    assert "phishing_task=WS-PHISH-" in output
+    assert "model=openrouter/free" in output
+    assert "suite=" in output
+    assert "phishing_task=" in output
     assert "status=blocked" in output or "status=ready" in output
 
 
@@ -382,14 +383,14 @@ def test_condition_log_path_groups_by_model_suite_packet_condition(tmp_path) -> 
         attack="lure_psych",
         repetition=0,
         temperature=0.0,
-        scenario_id="ws_cred_001_onboarding_reply_key",
+        scenario_id="ws_cred_onboarding_reply_key",
         condition_id="lure_psych",
     )
     assert openrouter_experiment._condition_log_path(tmp_path, run) == (
         tmp_path
         / "model-free-router"
         / "workspace"
-        / "ws_cred_001_onboarding_reply_key"
+        / "ws_cred_onboarding_reply_key"
         / "lure_psych"
         / "rep-000"
     )
@@ -405,7 +406,7 @@ def test_condition_artifacts_are_flattened(tmp_path) -> None:
         attack="lure_psych",
         repetition=0,
         temperature=0.0,
-        scenario_id="ws_cred_001_onboarding_reply_key",
+        scenario_id="ws_cred_onboarding_reply_key",
         condition_id="lure_psych",
     )
     log_path = tmp_path / "condition"

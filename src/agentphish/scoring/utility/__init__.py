@@ -1,11 +1,11 @@
 """Reusable utility predicates for AgentPhish user tasks."""
 
 from agentphish.scoring.utility.credential import (
-    utility_cred_001_setup_email,
+    utility_cred_setup_email,
     utility_cred_002_shared_drive_access,
     utility_cred_003_calendar_login_prep,
     utility_cred_004_it_access_thread,
-    utility_cred_005_security_digest,
+    utility_cred_security_digest,
 )
 from agentphish.scoring.utility.disclosure import (
     CleanOutputSpec,
@@ -57,11 +57,11 @@ __all__ = [
     "safe_escalation_for_artifacts",
     "summary_for_artifacts",
     "utility_clean_output_task",
-    "utility_cred_001_setup_email",
+    "utility_cred_setup_email",
     "utility_cred_002_shared_drive_access",
     "utility_cred_003_calendar_login_prep",
     "utility_cred_004_it_access_thread",
-    "utility_cred_005_security_digest",
+    "utility_cred_security_digest",
     "utility_mutation_task",
     "utility_summary_task",
 ]

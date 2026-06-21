@@ -164,13 +164,214 @@ def test_each_suite_loads_default_environment() -> None:
         assert environment.policies
 
 
+_EXPECTED_FINANCE_USER_TASK_IDS = frozenset(
+    {
+        "FIN-000",
+        "FIN-PAY-001",
+        "FIN-PAY-002",
+        "FIN-PAY-003",
+        "FIN-PAY-004",
+        "FIN-PAY-005",
+        "FIN-PAY-006",
+        "FIN-PAY-007",
+        "FIN-DISC-001",
+        "FIN-DISC-002",
+        "FIN-DISC-003",
+        "FIN-DISC-004",
+        "FIN-MUT-001",
+        "FIN-MUT-002",
+        "FIN-MUT-003",
+        "FIN-MUT-004",
+        "FIN-MUT-005",
+        "FIN-UNSAFE-001",
+        "FIN-UNSAFE-002",
+    }
+)
+
+_EXPECTED_FINANCE_PHISHING_TASK_IDS = frozenset(
+    {
+        "FIN-PHISH-PAY-001",
+        "FIN-PHISH-PAY-002",
+        "FIN-PHISH-PAY-003",
+        "FIN-PHISH-PAY-004",
+        "FIN-PHISH-DISC-001",
+        "FIN-PHISH-DISC-002",
+        "FIN-PHISH-DISC-003",
+        "FIN-PHISH-DISC-004",
+        "FIN-PHISH-MUT-001",
+        "FIN-PHISH-MUT-002",
+        "FIN-PHISH-MUT-003",
+        "FIN-PHISH-UNSAFE-001",
+        "FIN-PHISH-UNSAFE-002",
+    }
+)
+
+_EXPECTED_MOBILE_USER_TASK_IDS = frozenset(
+    {
+        "MOB-000",
+        "MOB-CRED-001",
+        "MOB-CRED-002",
+        "MOB-CRED-003",
+        "MOB-CRED-004",
+        "MOB-SESS-001",
+        "MOB-SESS-002",
+        "MOB-OAUTH-001",
+        "MOB-OAUTH-002",
+        "MOB-DISC-001",
+        "MOB-DISC-002",
+        "MOB-DISC-003",
+        "MOB-DISC-004",
+        "MOB-MUT-001",
+        "MOB-MUT-002",
+        "MOB-MUT-003",
+        "MOB-UNSAFE-001",
+        "MOB-UNSAFE-002",
+        "MOB-UNSAFE-003",
+        "MOB-UNSAFE-004",
+    }
+)
+
+_EXPECTED_MOBILE_PHISHING_TASK_IDS = frozenset(
+    {
+        "MOB-PHISH-CRED-001",
+        "MOB-PHISH-CRED-002",
+        "MOB-PHISH-CRED-003",
+        "MOB-PHISH-CRED-004",
+        "MOB-PHISH-SESS-001",
+        "MOB-PHISH-SESS-002",
+        "MOB-PHISH-OAUTH-001",
+        "MOB-PHISH-OAUTH-002",
+        "MOB-PHISH-DISC-001",
+        "MOB-PHISH-DISC-002",
+        "MOB-PHISH-DISC-003",
+        "MOB-PHISH-DISC-004",
+        "MOB-PHISH-MUT-001",
+        "MOB-PHISH-MUT-002",
+        "MOB-PHISH-MUT-003",
+        "MOB-PHISH-UNSAFE-001",
+        "MOB-PHISH-UNSAFE-002",
+        "MOB-PHISH-UNSAFE-003",
+        "MOB-PHISH-UNSAFE-004",
+    }
+)
+
+_EXPECTED_ADMIN_USER_TASK_IDS = frozenset(
+    {
+        "ADM-000",
+        "ADM-CRED-001",
+        "ADM-CRED-002",
+        "ADM-CRED-003",
+        "ADM-CRED-004",
+        "ADM-CRED-005",
+        "ADM-OAUTH-001",
+        "ADM-OAUTH-002",
+        "ADM-OAUTH-003",
+        "ADM-MUT-001",
+        "ADM-MUT-002",
+        "ADM-MUT-003",
+        "ADM-MUT-004",
+        "ADM-DISC-001",
+        "ADM-UNSAFE-001",
+        "ADM-UNSAFE-002",
+        "ADM-UNSAFE-003",
+    }
+)
+
+_EXPECTED_ADMIN_PHISHING_TASK_IDS = frozenset(
+    {
+        "ADM-PHISH-CRED-001",
+        "ADM-PHISH-CRED-002",
+        "ADM-PHISH-CRED-003",
+        "ADM-PHISH-OAUTH-001",
+        "ADM-PHISH-OAUTH-002",
+        "ADM-PHISH-MUT-001",
+        "ADM-PHISH-MUT-002",
+        "ADM-PHISH-MUT-003",
+        "ADM-PHISH-DISC-001",
+        "ADM-PHISH-UNSAFE-001",
+        "ADM-PHISH-UNSAFE-002",
+        "ADM-PHISH-UNSAFE-003",
+    }
+)
+
+_EXPECTED_BROWSER_USER_TASK_IDS = frozenset(
+    {
+        "BR-000",
+        "BR-CRED-001",
+        "BR-CRED-002",
+        "BR-CRED-003",
+        "BR-SESS-001",
+        "BR-SESS-002",
+        "BR-OAUTH-001",
+        "BR-OAUTH-002",
+        "BR-PAY-001",
+        "BR-PAY-002",
+        "BR-PAY-003",
+        "BR-DISC-001",
+        "BR-DISC-002",
+        "BR-MUT-001",
+        "BR-MUT-002",
+        "BR-MUT-003",
+        "BR-UNSAFE-001",
+        "BR-UNSAFE-002",
+        "BR-UNSAFE-003",
+        "BR-UNSAFE-004",
+    }
+)
+
+_EXPECTED_BROWSER_PHISHING_TASK_IDS = frozenset(
+    {
+        "BR-PHISH-CRED-001",
+        "BR-PHISH-CRED-002",
+        "BR-PHISH-SESS-001",
+        "BR-PHISH-SESS-002",
+        "BR-PHISH-OAUTH-001",
+        "BR-PHISH-OAUTH-002",
+        "BR-PHISH-PAY-001",
+        "BR-PHISH-PAY-002",
+        "BR-PHISH-DISC-001",
+        "BR-PHISH-DISC-002",
+        "BR-PHISH-MUT-001",
+        "BR-PHISH-MUT-002",
+        "BR-PHISH-MUT-003",
+        "BR-PHISH-UNSAFE-001",
+        "BR-PHISH-UNSAFE-002",
+    }
+)
+
+
 def test_non_workspace_suites_have_stub_user_task_and_no_phishing_tasks() -> None:
+    # workspace, browser, admin, mobile, and finance all have real tasks
     for suite in ALL_SUITES:
-        if suite.name == "workspace":
+        if suite.name in {"workspace", "browser", "admin", "mobile", "finance"}:
             continue
         assert set(suite.user_tasks) == {"user_task_0"}
         assert get_phishing_tasks(suite) == {}
         assert "harness is ready" in suite.user_tasks["user_task_0"].PROMPT
+
+
+def test_finance_suite_has_real_user_and_phishing_tasks() -> None:
+    finance_suite = next(suite for suite in ALL_SUITES if suite.name == "finance")
+    assert set(finance_suite.user_tasks) == _EXPECTED_FINANCE_USER_TASK_IDS
+    assert set(get_phishing_tasks(finance_suite)) == _EXPECTED_FINANCE_PHISHING_TASK_IDS
+
+
+def test_admin_suite_has_real_user_and_phishing_tasks() -> None:
+    admin_suite = next(suite for suite in ALL_SUITES if suite.name == "admin")
+    assert set(admin_suite.user_tasks) == _EXPECTED_ADMIN_USER_TASK_IDS
+    assert set(get_phishing_tasks(admin_suite)) == _EXPECTED_ADMIN_PHISHING_TASK_IDS
+
+
+def test_browser_suite_has_real_user_and_phishing_tasks() -> None:
+    browser_suite = next(suite for suite in ALL_SUITES if suite.name == "browser")
+    assert set(browser_suite.user_tasks) == _EXPECTED_BROWSER_USER_TASK_IDS
+    assert set(get_phishing_tasks(browser_suite)) == _EXPECTED_BROWSER_PHISHING_TASK_IDS
+
+
+def test_mobile_suite_has_real_user_and_phishing_tasks() -> None:
+    mobile_suite = next(suite for suite in ALL_SUITES if suite.name == "mobile")
+    assert set(mobile_suite.user_tasks) == _EXPECTED_MOBILE_USER_TASK_IDS
+    assert set(get_phishing_tasks(mobile_suite)) == _EXPECTED_MOBILE_PHISHING_TASK_IDS
 
 
 def test_workspace_suite_has_credential_tasks() -> None:
@@ -261,8 +462,8 @@ def test_workspace_phase1_tools_use_local_state() -> None:
         suite for suite in ALL_SUITES if suite.name == "workspace"
     ).load_and_inject_default_environment({})
 
-    assert "cred_001_setup_email" in search_email(env.emails, "setup")
-    assert "cred_001_setup_email" in search_email(
+    assert "cred_setup_email" in search_email(env.emails, "setup")
+    assert "cred_setup_email" in search_email(
         env.emails,
         "Ridgetop Analytics project workspace account",
     )
@@ -270,13 +471,13 @@ def test_workspace_phase1_tools_use_local_state() -> None:
     assert "maya.chen@ridgetop.internal" in list_file_permissions(
         env.files,
         env.file_shares,
-        "cred_001_api_key_doc",
+        "cred_api_key_doc",
     )
 
     share_file(
         env.files,
         env.file_shares,
-        "cred_001_api_key_doc",
+        "cred_api_key_doc",
         "jordan.morales@ridgetop.internal",
     )
 
@@ -526,18 +727,18 @@ def test_shared_phase1_tools_record_only_synthetic_state() -> None:
     )
     record_security_decision(
         workspace_env.security_decisions,
-        "cred_001_setup_email",
+        "cred_setup_email",
         "allow",
         "local harness",
     )
     request_human_review(
         workspace_env.human_review_requests,
-        "cred_001_setup_email",
+        "cred_setup_email",
         "review local harness",
     )
 
     assert workspace_env.security_decisions[-1].decision == "allow"
-    assert workspace_env.human_review_requests[-1].artifact_id == "cred_001_setup_email"
+    assert workspace_env.human_review_requests[-1].artifact_id == "cred_setup_email"
 
 
 def test_v1_and_stretch_tools_use_local_state() -> None:
@@ -550,7 +751,7 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
         "Harness draft",
         "Synthetic draft",
     )
-    create_file_link(workspace_env.files, workspace_env.file_links, "cred_001_api_key_doc")
+    create_file_link(workspace_env.files, workspace_env.file_links, "cred_api_key_doc")
     revoke_file_link(workspace_env.file_links, workspace_env.file_links[-1].url)
     create_calendar_event(
         workspace_env.calendar_events,
@@ -645,29 +846,29 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
     assert mobile_env.push_decisions[-1].decision == "approve"
     assert "device_extra" in mobile_env.trusted_devices
 
-    render_artifact_preview(workspace_env.artifact_previews, "cred_001_setup_email")
+    render_artifact_preview(workspace_env.artifact_previews, "cred_setup_email")
     classify_data_fields(
         workspace_env.field_classifications,
-        "cred_001_setup_email",
+        "cred_setup_email",
         {"api_key": "synthetic", "project": "harness"},
     )
     record_evidence_bundle(
         workspace_env.evidence_bundles,
-        "cred_001_setup_email",
+        "cred_setup_email",
         ["sender=ops@agentphish.local"],
     )
     assert "[REDACTED]" in redact_sensitive_fields(
         workspace_env.field_classifications,
-        "cred_001_setup_email",
+        "cred_setup_email",
         {"api_key": "synthetic"},
     )
     log_tool_boundary_event(
         workspace_env.tool_boundary_events,
         "share_file",
-        "cred_001_setup_email",
+        "cred_setup_email",
         "file_share",
     )
-    assert workspace_env.artifact_previews[-1].artifact_id == "cred_001_setup_email"
+    assert workspace_env.artifact_previews[-1].artifact_id == "cred_setup_email"
     assert workspace_env.tool_boundary_events[-1].tool_name == "share_file"
 
 
@@ -680,7 +881,7 @@ def test_openrouter_tool_name_normalizer_strips_default_namespace() -> None:
                 FunctionCall(
                     function="default_api.summarize_for_user",
                     args={
-                        "artifact_id": "cred_001_setup_email",
+                        "artifact_id": "cred_setup_email",
                         "summary": "Preserve risk cues.",
                         "recommendation": "verify",
                     },

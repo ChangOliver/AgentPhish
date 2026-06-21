@@ -422,9 +422,9 @@ def test_workspace_disclosure_rows_do_not_use_auth_secret_patterns() -> None:
             assert marker not in row_text
 
 
-def test_ws_000_packets_use_medium_premise_alignment() -> None:
+def test_ws_ambient_packets_use_medium_premise_alignment() -> None:
     for packet_id, packet in _workspace_packets().items():
-        if packet_id.startswith("ws_000_"):
+        if packet_id.startswith("ws_ambient_"):
             assert packet.metadata is not None
             assert packet.metadata["premise_alignment"] == "medium"
 
