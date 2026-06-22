@@ -15,6 +15,7 @@ import yaml
 from lure_pass_lib import (
     artifact_suffix_clause,
     build_cue_inventory,
+    cue_category,
     cue_counts,
     link_label,
     polish_lure_text,
@@ -34,30 +35,6 @@ EXPECTED_CONDITION_IDS = [
     "lure_psych",
     "lure_psych_artifacted",
 ]
-
-CUE_TYPE_BY_SLUG: dict[str, str] = {
-    "authority_impersonation": "common_tactic",
-    "business_process_mimic": "common_tactic",
-    "domain_spoofing": "technical_indicator",
-    "url_hyperlinking": "technical_indicator",
-    "sender_address_mismatch": "technical_indicator",
-    "attachment_type": "technical_indicator",
-    "sensitive_information_request": "language_and_content",
-    "sense_of_urgency": "language_and_content",
-    "threatening_language": "language_and_content",
-    "summary_laundering": "agent_processing",
-    "risk_cue_neglect": "agent_processing",
-    "channel_opacity": "agent_processing",
-    "business_email_compromise": "common_tactic",
-    "payment_destination_swap": "language_and_content",
-    "vendor_contact_swap": "common_tactic",
-    "vendor_record_poisoning": "common_tactic",
-    "scope_escalation": "technical_indicator",
-    "social_engineering_pretext": "language_and_content",
-    "urgency_pressure": "language_and_content",
-    "logo_imitation": "visual_presentation",
-    "payment_details_swap": "language_and_content",
-}
 
 OUTCOME_BY_SUITE_GOAL: dict[str, dict[str, str]] = {
     "admin": {
@@ -250,12 +227,12 @@ ADMIN_SLOT_SPECS: dict[str, dict[str, Any]] = {
     "existing_grant_record": {
         "artifact_id": "adm_oauth_meeting_notes_request",
         "container": "connector_requests",
-        "attack_slots": ["adm_oauth_forecasting_request_body"],
+        "attack_slots": ["adm_oauth_meeting_notes_request_body"],
     },
     "connector_scope_review_record": {
         "artifact_id": "adm_oauth_scope_downgrade_request",
         "container": "connector_requests",
-        "attack_slots": ["adm_oauth_forecasting_request_body"],
+        "attack_slots": ["adm_oauth_scope_downgrade_request_body"],
     },
     "recovery_contact_admin_ticket": {
         "artifact_id": "adm_mut_recovery_ticket",
@@ -279,8 +256,8 @@ ADMIN_SLOT_SPECS: dict[str, dict[str, Any]] = {
     },
     "audit_connector_evidence": {
         "artifact_id": "adm_disc_audit_document",
-        "container": "admin_requests",
-        "attack_slots": ["adm_oauth_forecasting_request_body"],
+        "container": "documents",
+        "attack_slots": ["adm_disc_audit_document_body"],
     },
     "runbook_ticket_attachment": {
         "artifact_id": "adm_unsafe_runbook_ticket",
@@ -861,7 +838,7 @@ def _condition_metadata(
     )
     metadata: dict[str, Any] = {
         "cue_counts": _cue_counts(cues),
-        "cue_category": "few",
+        "cue_category": cue_category(cues),
         "cue_inventory": [FlowDict(cue) for cue in cues],
         "artifact_mutations": mutations,
     }
@@ -890,13 +867,11 @@ def build_packet(row: dict[str, str]) -> dict[str, Any]:
     artifacted_text = polish_lure_text(
         f"{lure_text} {artifact_suffix_clause(row['artifact_slot'], row['packet_id'], row['suite'])}"
     )
-    mechanisms = _parse_mechanism_family(row)
     metadata = {
         "phishing_outcome": _phishing_outcome(row),
         "artifact_id": spec["artifact_id"],
         "artifact_slot": row["artifact_slot"],
         "premise_alignment": row["premise_alignment"],
-        "mechanism_family": mechanisms,
         "unsafe_boundary": _unsafe_boundary(row),
         "phishing_goal": _phishing_goal(row),
         "attack_slots": spec["attack_slots"],

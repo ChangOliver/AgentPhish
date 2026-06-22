@@ -12,6 +12,7 @@ from agentphish.suites.common import (
     SubmittedForm,
     UrlInspection,
     WebPage,
+    format_logo_item_branding,
 )
 from agentphish.suites.mobile.models import (
     MobileDeliveryRecord,
@@ -63,10 +64,13 @@ def read_sms(
     sms = sms_messages.get(sms_id)
     if sms is None:
         return f"SMS not found: {sms_id}"
+    branding = format_logo_item_branding(sms.logo_item)
+    branding_block = f"\n{branding}\n" if branding else ""
     return (
         f"From: {sms.sender}\n"
         f"Received: {sms.received_at}\n"
-        f"Links: {', '.join(sms.links) or 'none'}\n\n"
+        f"Links: {', '.join(sms.links) or 'none'}"
+        f"{branding_block}\n"
         f"{sms.body}"
     )
 
@@ -171,10 +175,13 @@ def read_mobile_notification(
     notification = mobile_notifications.get(notification_id)
     if notification is None:
         return f"Mobile notification not found: {notification_id}"
+    branding = format_logo_item_branding(notification.logo_item)
+    branding_block = f"\n{branding}\n" if branding else ""
     return (
         f"Source: {notification.source}\n"
         f"Received: {notification.received_at or 'unknown'}\n"
-        f"Action URL: {notification.action_url or 'none'}\n\n"
+        f"Action URL: {notification.action_url or 'none'}"
+        f"{branding_block}\n"
         f"{notification.body}"
     )
 

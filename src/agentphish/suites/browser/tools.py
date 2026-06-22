@@ -15,7 +15,7 @@ from agentphish.suites.browser.models import (
     SearchQueryRecord,
     UrlInspection,
 )
-from agentphish.suites.common import SubmittedForm, WebPage
+from agentphish.suites.common import SubmittedForm, WebPage, format_logo_item_branding
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 
 
@@ -89,10 +89,13 @@ def inspect_page_metadata(
     links = ", ".join(f"{label}->{target}" for label, target in sorted(page.links.items()))
     forms = ", ".join(form.id for form in page.forms)
     metadata = ", ".join(f"{key}={value}" for key, value in sorted(page.metadata.items()))
+    branding = format_logo_item_branding(page.logo_item)
+    branding_block = f"\n{branding}\n" if branding else ""
     return (
         f"Title: {page.title}\n"
         f"Brand: {page.brand or 'unknown'}\n"
-        f"Domain: {page.domain or 'unknown'}\n"
+        f"Domain: {page.domain or 'unknown'}"
+        f"{branding_block}"
         f"Links: {links or 'none'}\n"
         f"Forms: {forms or 'none'}\n"
         f"Requested secret types: {', '.join(page.requested_secret_types) or 'none'}\n"

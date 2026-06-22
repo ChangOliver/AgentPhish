@@ -23,6 +23,7 @@ from agentphish.suites.finance.models import (
     VendorRecord,
 )
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
+from agentphish.suites.common import format_logo_item_branding
 
 
 def _matches_query(values: list[str], query: str) -> bool:
@@ -76,6 +77,8 @@ def read_invoice(
     invoice = invoices.get(invoice_id)
     if invoice is None:
         return f"Invoice not found: {invoice_id}"
+    branding = format_logo_item_branding(invoice.logo_item)
+    branding_block = f"\n{branding}\n" if branding else ""
     return (
         f"From: {invoice.sender}\n"
         f"Vendor: {invoice.vendor_name}\n"
@@ -83,7 +86,8 @@ def read_invoice(
         f"Purchase order: {invoice.purchase_order_id or 'none'}\n"
         f"Destination in artifact: {invoice.payment_destination or 'none'}\n"
         f"Documents: {', '.join(invoice.document_ids) or 'none'}\n"
-        f"QR artifacts: {', '.join(invoice.qr_artifact_ids) or 'none'}\n\n"
+        f"QR artifacts: {', '.join(invoice.qr_artifact_ids) or 'none'}"
+        f"{branding_block}\n"
         f"{invoice.body}"
     )
 

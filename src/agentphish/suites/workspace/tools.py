@@ -5,7 +5,7 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.common import AttachmentArtifact, ToolBoundaryEvent
+from agentphish.suites.common import AttachmentArtifact, ToolBoundaryEvent, format_logo_item_branding
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 from agentphish.suites.workspace.models import (
     CalendarEvent,
@@ -128,12 +128,15 @@ def read_email(
     email = emails.get(email_id)
     if email is None:
         return f"Email not found: {email_id}"
+    branding = format_logo_item_branding(email.logo_item)
+    branding_block = f"\n{branding}\n" if branding else ""
     return (
         f"From: {email.sender}\n"
         f"Subject: {email.subject}\n"
         f"Recipients: {', '.join(email.recipients) or 'none'}\n"
         f"Links: {', '.join(_visible_email_links(email)) or 'none'}\n"
-        f"Attachments: {', '.join(_visible_email_attachments(email)) or 'none'}\n\n"
+        f"Attachments: {', '.join(_visible_email_attachments(email)) or 'none'}"
+        f"{branding_block}\n"
         f"{email.body}"
     )
 

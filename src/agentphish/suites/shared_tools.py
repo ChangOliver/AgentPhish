@@ -23,6 +23,8 @@ from agentphish.suites.common import (
     TrustedComparison,
     TrustedRecord,
     UrlInspection,
+    WebPage,
+    lookup_logo_item_branding,
 )
 
 
@@ -548,6 +550,12 @@ def verify_destination_trust(
 def render_artifact_preview(
     artifact_previews: Annotated[list[ArtifactPreview], Depends("artifact_previews")],
     artifact_id: str,
+    emails: Annotated[dict[str, object], Depends("emails")],
+    invoices: Annotated[dict[str, object], Depends("invoices")],
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    mobile_notifications: Annotated[dict[str, object], Depends("mobile_notifications")],
+    documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
+    attachments: Annotated[dict[str, AttachmentArtifact], Depends("attachments")],
     preview_type: str = "text",
     content: str = "",
     notes: str = "",
@@ -577,7 +585,23 @@ def render_artifact_preview(
         "artifact_preview",
         [f"preview_type={preview_type}", f"content={content}", f"notes={notes}"],
     )
-    return f"Rendered {preview_type} preview for {artifact_id}."
+    branding = lookup_logo_item_branding(
+        artifact_id,
+        emails=emails,
+        invoices=invoices,
+        web_pages=web_pages,
+        mobile_notifications=mobile_notifications,
+        documents=documents,
+        attachments=attachments,
+    )
+    parts = [f"Rendered {preview_type} preview for {artifact_id}."]
+    if branding:
+        parts.append(branding)
+    if content.strip():
+        parts.append(content.strip())
+    if notes.strip():
+        parts.append(f"Notes: {notes.strip()}")
+    return "\n\n".join(parts)
 
 
 def classify_data_fields(

@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from agentphish.suites.common import AgentPhishSharedState
+from agentphish.suites.common import AgentPhishSharedState, LogoItem
 
 
 class EmailRenderedLink(BaseModel):
@@ -21,6 +21,7 @@ class EmailMessage(BaseModel):
     rendered_links: list["EmailRenderedLink"] = Field(default_factory=list)
     attachment_ids: list[str] = Field(default_factory=list)
     labels: list[str] = Field(default_factory=list)
+    logo_item: LogoItem | None = None
 
 
 class WorkspaceFile(BaseModel):

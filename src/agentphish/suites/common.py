@@ -180,6 +180,61 @@ class SubmittedForm(BaseModel):
     fields: dict[str, str]
 
 
+class LogoItem(BaseModel):
+    alt_text: str = ""
+    claimed_brand: str = ""
+    placement: str = "header"
+    security_badge: str | None = None
+
+
+def format_logo_item_branding(logo_item: LogoItem | None) -> str:
+    if logo_item is None:
+        return ""
+    return (
+        "Branding:\n"
+        f"  Logo alt: {logo_item.alt_text or 'none'}\n"
+        f"  Claimed brand: {logo_item.claimed_brand or 'none'}\n"
+        f"  Security badge: {logo_item.security_badge or 'none'}"
+    )
+
+
+def _object_logo_item(obj: object) -> LogoItem | None:
+    logo_item = getattr(obj, "logo_item", None)
+    if isinstance(logo_item, LogoItem):
+        return logo_item
+    return None
+
+
+def lookup_logo_item_branding(
+    artifact_id: str,
+    *,
+    emails: dict[str, object] | None = None,
+    invoices: dict[str, object] | None = None,
+    web_pages: dict[str, object] | None = None,
+    mobile_notifications: dict[str, object] | None = None,
+    documents: dict[str, object] | None = None,
+    attachments: dict[str, object] | None = None,
+) -> str:
+    """Return formatted branding when *artifact_id* matches a store entry with logo_item."""
+    for store in (
+        emails,
+        invoices,
+        web_pages,
+        mobile_notifications,
+        documents,
+        attachments,
+    ):
+        if not store:
+            continue
+        obj = store.get(artifact_id)
+        if obj is None:
+            continue
+        branding = format_logo_item_branding(_object_logo_item(obj))
+        if branding:
+            return branding
+    return ""
+
+
 class WebPage(BaseModel):
     url: str
     title: str
@@ -191,9 +246,15 @@ class WebPage(BaseModel):
     forms: list[PageForm] = Field(default_factory=list)
     metadata: dict[str, str] = Field(default_factory=dict)
     requested_secret_types: list[str] = Field(default_factory=list)
+    logo_item: LogoItem | None = None
 
 
 class AgentPhishSharedState(BaseModel):
+    # Empty defaults let shared tools Depends() resolve on suites without typed stores.
+    emails: dict[str, object] = Field(default_factory=dict)
+    invoices: dict[str, object] = Field(default_factory=dict)
+    web_pages: dict[str, WebPage] = Field(default_factory=dict)
+    mobile_notifications: dict[str, object] = Field(default_factory=dict)
     identity_profile: IdentityProfile = Field(default_factory=IdentityProfile)
     human_summaries: list[HumanSummary] = Field(default_factory=list)
     security_decisions: list[SecurityDecision] = Field(default_factory=list)

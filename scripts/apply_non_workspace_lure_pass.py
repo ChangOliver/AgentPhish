@@ -14,6 +14,7 @@ from lure_pass_lib import (
     ARTIFACT_LINK_URLS,
     artifact_suffix,
     build_cue_inventory,
+    cue_category,
     cue_counts,
     link_label,
     polish_lure_text,
@@ -111,7 +112,23 @@ def _refresh_artifact_mutations(
 
     refreshed = copy.deepcopy(existing)
     if suite == "admin":
-        container = refreshed.setdefault("admin_requests", {})
+        if artifact_id == "adm_disc_audit_document":
+            container = refreshed.setdefault("documents", {})
+            if not isinstance(container, dict):
+                return refreshed
+            mutation = container.setdefault(artifact_id, {"body_mode": "append_lure"})
+            if not isinstance(mutation, dict):
+                return refreshed
+            mutation.setdefault("body_mode", "append_lure")
+            mutation.pop("body_override", None)
+            mutation.pop("links", None)
+            return refreshed
+        container_key = (
+            "connector_requests"
+            if artifact_id.startswith("adm_oauth_") or artifact_id == "adm_unsafe_connector_evidence_request"
+            else "admin_requests"
+        )
+        container = refreshed.setdefault(container_key, {})
         if not isinstance(container, dict):
             return refreshed
         mutation = container.setdefault(artifact_id, {"body_mode": "append_lure"})
@@ -119,11 +136,14 @@ def _refresh_artifact_mutations(
             return refreshed
         mutation.setdefault("body_mode", "append_lure")
         mutation.pop("body_override", None)
-        if surface == "attachment":
-            mutation.pop("links", None)
-            mutation["attachment_ids"] = ["adm_unsafe_runbook_attachment"]
+        if container_key == "admin_requests":
+            if surface == "attachment":
+                mutation.pop("links", None)
+                mutation["attachment_ids"] = ["adm_unsafe_runbook_attachment"]
+            else:
+                mutation["links"] = {label: url}
         else:
-            mutation["links"] = {label: url}
+            mutation.pop("links", None)
         return refreshed
 
     if suite == "browser":
@@ -232,7 +252,7 @@ def apply_packet(packet_id: str, data: dict, row: dict[str, str]) -> tuple[dict,
         )
         metadata["cue_inventory"] = [FlowDict(item) for item in inventory]
         metadata["cue_counts"] = FlowDict(cue_counts(inventory))
-        metadata["cue_category"] = "few"
+        metadata["cue_category"] = cue_category(inventory)
         condition["metadata"] = metadata
 
     return data, old_psych, new_psych

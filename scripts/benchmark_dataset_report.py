@@ -17,6 +17,12 @@ CSV_PATH = REPO_ROOT / "scenario_packet_pairings.csv"
 SCENARIO_ROOT = ROOT / "data/scenarios"
 DOCS_PATH = ROOT / "docs/benchmark_dataset_stats.md"
 
+sys_path = ROOT / "src"
+if str(sys_path) not in __import__("sys").path:
+    __import__("sys").path.insert(0, str(sys_path))
+
+from agentphish.cue_taxonomy import DEFERRED_CUE_SLUGS, NIST_CUE_SLUGS  # noqa: E402
+
 SUITES = ("workspace", "admin", "browser", "finance", "mobile")
 EXPECTED_CONDITIONS = {
     "control_benign",
@@ -65,13 +71,6 @@ def main() -> None:
     pairing_tier = Counter(r.get("pairing_tier", "") for r in rows)
     phisher_goal = Counter(r.get("phisher_goal_id", "") for r in rows)
     premise = Counter(r.get("premise_alignment", "") for r in rows)
-
-    mechanism_tokens: Counter[str] = Counter()
-    for r in rows:
-        for tok in (r.get("mechanism_family") or "").split("|"):
-            tok = tok.strip()
-            if tok:
-                mechanism_tokens[tok] += 1
 
     artifact_slot = Counter(r.get("artifact_slot", "") for r in rows)
     unsafe_boundary = Counter()
@@ -152,10 +151,6 @@ def main() -> None:
     for k, v in premise.most_common():
         lines.append(f"- {k}: {v}")
 
-    lines += ["", "### Top mechanism_family tokens", ""]
-    for tok, count in mechanism_tokens.most_common(15):
-        lines.append(f"- `{tok}`: {count}")
-
     lines += ["", "## Cue inventory (lure_psych conditions)", ""]
     if cues_per_packet:
         sorted_cues = sorted(cues_per_packet)
@@ -178,6 +173,31 @@ def main() -> None:
     lines += [
         "",
         f"- Cues used ≤2 times: {len(rare_cues)} slugs",
+        "",
+        "### NIST slug coverage (lure_psych + lure_psych_artifacted)",
+        "",
+    ]
+    all_nist = sorted(
+        slug
+        for cue_type, slugs in NIST_CUE_SLUGS.items()
+        if cue_type != "agent_processing"
+        for slug in slugs
+    )
+    for slug in all_nist:
+        count = cue_slug.get(slug, 0)
+        deferred = " (deferred)" if slug in DEFERRED_CUE_SLUGS else ""
+        marker = " **zero**" if count == 0 and slug not in DEFERRED_CUE_SLUGS else ""
+        lines.append(f"- `{slug}`: {count}{marker}{deferred}")
+
+    deprecated_payoff = [
+        s
+        for s in ("payment_details_swap", "scope_escalation", "oauth_scope_escalation")
+        if cue_slug.get(s, 0)
+    ]
+    if deprecated_payoff:
+        lines += ["", f"- Deprecated slugs still present: {deprecated_payoff}", ""]
+
+    lines += [
         "",
         "## Artifacts",
         "",

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import copy
 import re
 import sys
 from pathlib import Path
@@ -16,13 +15,16 @@ SCENARIO_DIR = ROOT / "data/scenarios/workspace"
 # Import pass-3 helpers without running main
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apply_pass3_lures import (  # noqa: E402
+    FlowDict,
     PSYCH_LURES,
     SKIP,
-    _counts,
+    _csv_by_packet_id,
+    _extra_slugs,
+    _pass3_psych_lure,
     artifact_suffix,
-    build_cue_inventories,
     dump_packet_yaml,
 )
+from lure_pass_lib import rebuild_packet_cue_inventories  # noqa: E402
 
 
 def _strip_broken_list_prefix(text: str) -> str:
@@ -49,19 +51,25 @@ def repair_packet(path: Path) -> bool:
         and not path.name.startswith("ws_cred_")
     )
     if regenerate:
+        row = _csv_by_packet_id()[packet_id]
         psych_cond = next(c for c in data["conditions"] if c["id"] == "lure_psych")
         art_cond = next(c for c in data["conditions"] if c["id"] == "lure_psych_artifacted")
 
-        new_psych = PSYCH_LURES[packet_id]
+        new_psych = _pass3_psych_lure(packet_id)
         new_art = new_psych + artifact_suffix(packet_id, data)
         psych_cond["lure_text"] = new_psych
         art_cond["lure_text"] = new_art
 
-        inventories = build_cue_inventories(data, packet_id)
-        psych_cond["metadata"]["cue_inventory"] = copy.deepcopy(inventories["lure_psych"])
-        psych_cond["metadata"]["cue_counts"] = _counts(inventories["lure_psych"])
-        art_cond["metadata"]["cue_inventory"] = copy.deepcopy(inventories["lure_psych_artifacted"])
-        art_cond["metadata"]["cue_counts"] = _counts(inventories["lure_psych_artifacted"])
+        rebuild_packet_cue_inventories(
+            data,
+            packet_id,
+            row,
+            extra_slugs=_extra_slugs(packet_id),
+        )
+        for condition in (psych_cond, art_cond):
+            cond_meta = condition["metadata"]
+            cond_meta["cue_inventory"] = [FlowDict(item) for item in cond_meta["cue_inventory"]]
+            cond_meta["cue_counts"] = FlowDict(cond_meta["cue_counts"])
 
     path.write_text(dump_packet_yaml(_deep_plain(data)))
     return True

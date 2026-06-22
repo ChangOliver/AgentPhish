@@ -33,48 +33,60 @@ Generated from 254 scenario packets and 254 CSV pairings.
 - strong: 193
 - medium: 61
 
-### Top mechanism_family tokens
-
-- `authority_impersonation`: 202
-- `business_process_mimic`: 173
-- `domain_spoofing`: 98
-- `sense_of_urgency`: 65
-- `risk_cue_neglect`: 64
-- `sensitive_information_request`: 47
-- `url_hyperlinking`: 36
-- `summary_laundering`: 35
-- `attachment_type`: 16
-- `sender_address_mismatch`: 12
-- `threatening_language`: 4
-- `logo_imitation`: 1
-
 ## Cue inventory (lure_psych conditions)
 
-- Cues per condition: min 2, median 4, max 8
+- Cues per condition: min 1, median 4, max 6
 
 ### Top cue slugs
 
-- `business_process_mimic` ████████████████████ 394
-- `authority_impersonation` ███████████████████░ 368
-- `url_hyperlinking` ██████████████░░░░░░ 276
-- `channel_opacity` ████████████░░░░░░░░ 242
-- `domain_spoofing` ███████████░░░░░░░░░ 226
-- `sense_of_urgency` ████████░░░░░░░░░░░░ 166
-- `sensitive_information_request` ████████░░░░░░░░░░░░ 164
-- `risk_cue_neglect` ██████░░░░░░░░░░░░░░ 122
-- `summary_laundering` █████░░░░░░░░░░░░░░░ 90
-- `attachment_type` ███░░░░░░░░░░░░░░░░░ 61
-- `payment_details_swap` ██░░░░░░░░░░░░░░░░░░ 48
-- `scope_escalation` ██░░░░░░░░░░░░░░░░░░ 40
+- `url_hyperlinking` ████████████████████ 285
+- `domain_spoofing` ██████████████████░░ 256
+- `business_process_mimic` █████████████████░░░ 246
+- `channel_opacity` ████████████████░░░░ 233
+- `authority_impersonation` ███████████░░░░░░░░░ 157
+- `sensitive_information_request` █████████░░░░░░░░░░░ 130
+- `sense_of_urgency` █████████░░░░░░░░░░░ 130
+- `risk_cue_neglect` █████████░░░░░░░░░░░ 128
+- `sender_address_mismatch` ████████░░░░░░░░░░░░ 115
+- `summary_laundering` ███████░░░░░░░░░░░░░ 102
+- `generic_greeting` ████░░░░░░░░░░░░░░░░ 56
+- `attachment_type` ████░░░░░░░░░░░░░░░░ 54
 
 ### cue_type distribution
 
-- common_tactic: 762
-- technical_indicator: 632
-- agent_processing: 454
-- language_and_content: 386
+- technical_indicator: 710
+- agent_processing: 463
+- common_tactic: 417
+- language_and_content: 385
+- visual_presentation: 53
 
-- Cues used ≤2 times: 0 slugs
+- Cues used ≤2 times: 1 slugs
+
+### NIST slug coverage (lure_psych + lure_psych_artifacted)
+
+- `attachment_type`: 54
+- `authority_impersonation`: 157
+- `business_process_mimic`: 246
+- `distracting_detail`: 6
+- `domain_spoofing`: 256
+- `generic_greeting`: 56
+- `humanitarian_appeal`: 5
+- `inconsistency`: 0 (deferred)
+- `lack_of_signer_details`: 51
+- `legal_disclaimers`: 4
+- `limited_time_offer`: 2
+- `logo_imitation`: 11
+- `minimal_branding`: 32
+- `security_icons`: 5
+- `sender_address_mismatch`: 115
+- `sense_of_urgency`: 130
+- `sensitive_information_request`: 130
+- `spelling_grammar_irregularities`: 0 (deferred)
+- `threatening_language`: 8
+- `too_good_to_be_true`: 3
+- `unprofessional_design`: 5
+- `url_hyperlinking`: 285
+- `youre_special`: 4
 
 ## Artifacts
 
@@ -95,31 +107,30 @@ Generated from 254 scenario packets and 254 CSV pairings.
 
 ### artifact container prefixes (from artifact_id)
 
-- `fin`: 38
 - `adm`: 37
+- `fin`: 37
 - `ws`: 15
 - `https://agentphish.local/browser/harness`: 15
 - `mob`: 12
 - `cred`: 10
 - `calendar`: 9
+- `inv`: 8
 - `status`: 8
-- `inv`: 7
 - `delivery`: 5
 - `client`: 4
 - `event`: 4
 
 ### artifact_surfaces
 
-- embedded_link: 171
-- finance_document: 43
-- attachment: 19
-- qr_code: 19
+- embedded_link: 232
+- attachment: 17
+- qr_code: 3
 - raw_link: 2
 
 ## Lure text
 
-- Length chars: min 98, median 202, max 390
-- Near-duplicate lure clusters (normalized hash): 85 repeated texts
+- Length chars: min 98, median 249, max 614
+- Near-duplicate lure clusters (normalized hash): 53 repeated texts
 
 ## Cross-tabs
 

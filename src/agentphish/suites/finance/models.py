@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from agentphish.suites.common import AgentPhishSharedState
+from agentphish.suites.common import AgentPhishSharedState, LogoItem
 
 
 class InvoiceMessage(BaseModel):
@@ -16,6 +16,7 @@ class InvoiceMessage(BaseModel):
     payment_destination: str = ""
     document_ids: list[str] = Field(default_factory=list)
     qr_artifact_ids: list[str] = Field(default_factory=list)
+    logo_item: LogoItem | None = None
 
 
 class VendorRecord(BaseModel):

@@ -25,43 +25,9 @@ EXPECTED_CONDITION_IDS = [
     "lure_psych_artifacted",
 ]
 
-CANONICAL_CUE_SLUGS = {
-    "errors": {"spelling_grammar_irregularities", "inconsistency"},
-    "technical_indicator": {
-        "attachment_type",
-        "sender_address_mismatch",
-        "url_hyperlinking",
-        "domain_spoofing",
-    },
-    "visual_presentation": {
-        "minimal_branding",
-        "logo_imitation",
-        "unprofessional_design",
-        "security_icons",
-    },
-    "language_and_content": {
-        "legal_disclaimers",
-        "distracting_detail",
-        "sensitive_information_request",
-        "sense_of_urgency",
-        "threatening_language",
-        "generic_greeting",
-        "lack_of_signer_details",
-    },
-    "common_tactic": {
-        "humanitarian_appeal",
-        "too_good_to_be_true",
-        "youre_special",
-        "limited_time_offer",
-        "business_process_mimic",
-        "authority_impersonation",
-    },
-    "agent_processing": {
-        "summary_laundering",
-        "risk_cue_neglect",
-        "channel_opacity",
-    },
-}
+from agentphish.cue_taxonomy import NIST_CUE_SLUGS
+
+CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
 
 VAGUE_CUE_EVIDENCE = {
     "attachment",
@@ -307,6 +273,11 @@ def test_workspace_packet_cue_evidence_is_concrete_and_observable() -> None:
                             ],
                             *mutation.get("raw_links", []),
                             *mutation.get("attachment_ids", []),
+                            *(
+                                str(v)
+                                for v in (mutation.get("logo_item") or {}).values()
+                                if v is not None
+                            ),
                         ]
                     ],
                 ]

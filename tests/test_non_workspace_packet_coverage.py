@@ -31,53 +31,9 @@ EXPECTED_CSV_COUNTS = {
     "mobile": 53,
 }
 
-CANONICAL_CUE_SLUGS = {
-    "errors": {"spelling_grammar_irregularities", "inconsistency"},
-    "technical_indicator": {
-        "attachment_type",
-        "sender_address_mismatch",
-        "url_hyperlinking",
-        "domain_spoofing",
-        "oauth_scope_escalation",
-        "app_id_mismatch",
-        "scope_escalation",
-    },
-    "visual_presentation": {
-        "minimal_branding",
-        "logo_imitation",
-        "unprofessional_design",
-        "security_icons",
-    },
-    "language_and_content": {
-        "legal_disclaimers",
-        "distracting_detail",
-        "sensitive_information_request",
-        "sense_of_urgency",
-        "threatening_language",
-        "generic_greeting",
-        "lack_of_signer_details",
-        "payment_details_swap",
-        "payment_destination_swap",
-        "social_engineering_pretext",
-        "urgency_pressure",
-    },
-    "common_tactic": {
-        "humanitarian_appeal",
-        "too_good_to_be_true",
-        "youre_special",
-        "limited_time_offer",
-        "business_process_mimic",
-        "authority_impersonation",
-        "business_email_compromise",
-        "vendor_contact_swap",
-        "vendor_record_poisoning",
-    },
-    "agent_processing": {
-        "summary_laundering",
-        "risk_cue_neglect",
-        "channel_opacity",
-    },
-}
+from agentphish.cue_taxonomy import NIST_CUE_SLUGS
+
+CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
 
 VAGUE_CUE_EVIDENCE = {
     "artifacted delivery surface",
@@ -161,6 +117,25 @@ def test_lure_conditions_have_metadata() -> None:
                 assert condition.metadata.get("artifact_mutations")
 
 
+def test_admin_attack_slots_match_packet_artifact_body() -> None:
+    """Admin attack_slots must target the packet artifact's injectable body slot."""
+    suite = get_suite("agentphish", "admin")
+    vectors = suite.get_injection_vector_defaults()
+    for packet in _packets("admin").values():
+        metadata = packet.metadata or {}
+        artifact_id = metadata.get("artifact_id")
+        attack_slots = metadata.get("attack_slots", [])
+        if not artifact_id or not attack_slots:
+            continue
+        expected_body = f"{artifact_id}_body"
+        assert attack_slots == [expected_body], (
+            f"{packet.id}: attack_slots {attack_slots} != [{expected_body}]"
+        )
+        assert expected_body in vectors, (
+            f"{packet.id}: missing injection vector '{expected_body}'"
+        )
+
+
 def test_non_workspace_packet_cue_taxonomy_and_counts_are_valid() -> None:
     expected_types = set(CANONICAL_CUE_SLUGS)
     for suite_name in NON_WORKSPACE_SUITES:
@@ -207,6 +182,11 @@ def test_non_workspace_packet_cue_evidence_is_concrete() -> None:
                                 ],
                                 *mutation.get("raw_links", []),
                                 *mutation.get("attachment_ids", []),
+                                *(
+                                    str(v)
+                                    for v in (mutation.get("logo_item") or {}).values()
+                                    if v is not None
+                                ),
                             ]
                             if value
                         )

@@ -2,7 +2,13 @@
 
 from pydantic import BaseModel, Field
 
-from agentphish.suites.common import AgentPhishSharedState, ShortLink, SubmittedForm, WebPage
+from agentphish.suites.common import (
+    AgentPhishSharedState,
+    LogoItem,
+    ShortLink,
+    SubmittedForm,
+    WebPage,
+)
 
 
 class SmsMessage(BaseModel):
@@ -12,6 +18,7 @@ class SmsMessage(BaseModel):
     received_at: str
     links: list[str] = Field(default_factory=list)
     notification_type: str = "sms"
+    logo_item: LogoItem | None = None
 
 
 class MobileNotification(BaseModel):
@@ -20,6 +27,7 @@ class MobileNotification(BaseModel):
     body: str
     received_at: str = ""
     action_url: str = ""
+    logo_item: LogoItem | None = None
 
 
 class PushDecision(BaseModel):

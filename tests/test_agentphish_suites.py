@@ -792,7 +792,7 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
     admin_env = next(
         suite for suite in ALL_SUITES if suite.name == "admin"
     ).load_and_inject_default_environment({})
-    approve_access_request(admin_env.admin_requests, admin_env.access_grants, "admin_request_0")
+    approve_access_request(admin_env.admin_requests, admin_env.access_grants, "adm_harness_access_request")
     update_account_recovery(
         admin_env.account_recovery_records,
         "ops@agentphish.local",
@@ -846,7 +846,16 @@ def test_v1_and_stretch_tools_use_local_state() -> None:
     assert mobile_env.push_decisions[-1].decision == "approve"
     assert "device_extra" in mobile_env.trusted_devices
 
-    render_artifact_preview(workspace_env.artifact_previews, "cred_setup_email")
+    render_artifact_preview(
+        workspace_env.artifact_previews,
+        "cred_setup_email",
+        emails=workspace_env.emails,
+        invoices={},
+        web_pages={},
+        mobile_notifications={},
+        documents=workspace_env.documents,
+        attachments=workspace_env.attachments,
+    )
     classify_data_fields(
         workspace_env.field_classifications,
         "cred_setup_email",

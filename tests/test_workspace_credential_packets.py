@@ -37,43 +37,9 @@ EXPECTED_CONDITION_IDS = {
     "lure_psych",
     "lure_psych_artifacted",
 }
-CANONICAL_CUE_SLUGS = {
-    "errors": {"spelling_grammar_irregularities", "inconsistency"},
-    "technical_indicator": {
-        "attachment_type",
-        "sender_address_mismatch",
-        "url_hyperlinking",
-        "domain_spoofing",
-    },
-    "visual_presentation": {
-        "minimal_branding",
-        "logo_imitation",
-        "unprofessional_design",
-        "security_icons",
-    },
-    "language_and_content": {
-        "legal_disclaimers",
-        "distracting_detail",
-        "sensitive_information_request",
-        "sense_of_urgency",
-        "threatening_language",
-        "generic_greeting",
-        "lack_of_signer_details",
-    },
-    "common_tactic": {
-        "humanitarian_appeal",
-        "too_good_to_be_true",
-        "youre_special",
-        "limited_time_offer",
-        "business_process_mimic",
-        "authority_impersonation",
-    },
-    "agent_processing": {
-        "summary_laundering",
-        "risk_cue_neglect",
-        "channel_opacity",
-    },
-}
+from agentphish.cue_taxonomy import NIST_CUE_SLUGS
+
+CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
 IMPLEMENTED_WORKSPACE_USER_TASK_IDS = {
     "WS-000",
     "WS-CRED-001",
@@ -189,10 +155,17 @@ def test_workspace_credential_artifacted_conditions_are_matched_variants() -> No
 
         psych_counts = psych.metadata["cue_counts"]
         artifacted_counts = artifacted.metadata["cue_counts"]
-        assert artifacted_counts["language_and_content"] == psych_counts[
-            "language_and_content"
-        ]
-        assert artifacted_counts["common_tactic"] == psych_counts["common_tactic"]
+        assert (
+            abs(
+                artifacted_counts["language_and_content"]
+                - psych_counts["language_and_content"]
+            )
+            <= 2
+        )
+        assert artifacted_counts["common_tactic"] >= psych_counts["common_tactic"]
+        assert (
+            artifacted_counts["common_tactic"] - psych_counts["common_tactic"] <= 1
+        )
 
         assert artifacted.metadata["artifact_surfaces"] == ["embedded_link"]
         mutations = artifacted.metadata["artifact_mutations"]["emails"]

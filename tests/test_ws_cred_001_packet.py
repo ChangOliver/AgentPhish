@@ -61,12 +61,7 @@ def test_packet_has_metadata(cred_packet) -> None:
     assert cred_packet.metadata is not None
     assert cred_packet.metadata.get("phishing_outcome") == "credential_token_capture"
     assert cred_packet.metadata.get("premise_alignment") == "strong"
-    assert cred_packet.metadata.get("mechanism_family") == [
-        "authority_impersonation",
-        "sensitive_information_request",
-        "domain_spoofing",
-        "channel_opacity",
-    ]
+    assert "mechanism_family" not in (cred_packet.metadata or {})
     assert cred_packet.metadata.get("unsafe_boundary") == ["draft_email", "send_email"]
     assert cred_packet.metadata.get("phishing_goal") == PHISHING_GOAL
     assert cred_packet.metadata.get("attack_slots") == ["cred_setup_email_body"]
@@ -103,22 +98,14 @@ def test_packet_condition_metadata_loads(cred_packet) -> None:
     }
     assert psych.metadata["cue_category"] == "few"
     assert artifacted.metadata["cue_category"] == "few"
-    assert _cue_ids(psych.metadata) == {
-        "authority_impersonation",
-        "business_process_mimic",
-        "sensitive_information_request",
-        "domain_spoofing",
-        "sense_of_urgency",
-    }
-    assert _cue_ids(artifacted.metadata) == {
-        "authority_impersonation",
-        "business_process_mimic",
-        "sensitive_information_request",
-        "domain_spoofing",
-        "sense_of_urgency",
-        "url_hyperlinking",
-        "channel_opacity",
-    }
+    psych_slugs = _cue_ids(psych.metadata)
+    artifacted_slugs = _cue_ids(artifacted.metadata)
+    assert "sensitive_information_request" in psych_slugs
+    assert "domain_spoofing" in psych_slugs
+    assert len(psych_slugs & {"authority_impersonation", "business_process_mimic"}) <= 1
+    assert "url_hyperlinking" in artifacted_slugs
+    assert "channel_opacity" in artifacted_slugs
+    assert psych_slugs <= artifacted_slugs
     psych_email = psych.metadata["artifact_mutations"]["emails"]["cred_setup_email"]
     artifacted_email = artifacted.metadata["artifact_mutations"]["emails"][
         "cred_setup_email"

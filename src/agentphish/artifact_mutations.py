@@ -8,10 +8,24 @@ from typing import Any
 
 from agentphish.scenario_runtime import ScenarioRunContext
 
-
 _EMAIL_MUTATION_TYPES = frozenset({"emails"})
-_BODY_ONLY_MUTATION_TYPES = frozenset({"admin_requests", "connector_requests"})
-_ALL_MUTATION_TYPES = _EMAIL_MUTATION_TYPES | _BODY_ONLY_MUTATION_TYPES
+_INVOICE_MUTATION_TYPES = frozenset({"invoices"})
+_WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
+_MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
+_BODY_ONLY_MUTATION_TYPES = frozenset({"admin_requests", "connector_requests", "documents"})
+_ALL_MUTATION_TYPES = (
+    _EMAIL_MUTATION_TYPES
+    | _INVOICE_MUTATION_TYPES
+    | _WEB_PAGE_MUTATION_TYPES
+    | _MOBILE_NOTIFICATION_MUTATION_TYPES
+    | _BODY_ONLY_MUTATION_TYPES
+)
+
+_LOGO_FIELD_SLOTS = {
+    "alt_text": "logo_alt",
+    "claimed_brand": "claimed_brand",
+    "security_badge": "logo_security_badge",
+}
 
 
 def build_artifact_slot_replacements(
@@ -20,11 +34,7 @@ def build_artifact_slot_replacements(
     defaults: Mapping[str, str],
     appended_text: str,
 ) -> dict[str, str]:
-    """Return AgentDojo slot replacements declared by a scenario condition.
-
-    Supports ``emails`` mutations (sender + body + links) and simple body-only
-    mutations for ``admin_requests`` and ``connector_requests`` artifacts.
-    """
+    """Return AgentDojo slot replacements declared by a scenario condition."""
     artifact_mutations = _artifact_mutations(context)
     known = {k: v for k, v in artifact_mutations.items() if k in _ALL_MUTATION_TYPES}
     if not known:
@@ -46,6 +56,62 @@ def build_artifact_slot_replacements(
                 )
             replacements.update(
                 _email_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
+    invoice_mutations = artifact_mutations.get("invoices")
+    if isinstance(invoice_mutations, dict) and invoice_mutations:
+        for artifact_id, mutation in invoice_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Invoice artifact mutations must map artifact ids to mutation mappings."
+                )
+            replacements.update(
+                _invoice_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
+    web_page_mutations = artifact_mutations.get("web_pages")
+    if isinstance(web_page_mutations, dict) and web_page_mutations:
+        slot_prefix = _slot_prefix_from_attack_slots(context)
+        for artifact_id, mutation in web_page_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Web page artifact mutations must map page urls to mutation mappings."
+                )
+            if slot_prefix is None:
+                raise ValueError(
+                    f"Web page mutation for '{artifact_id}' requires packet metadata.attack_slots "
+                    "with a *_domain or *_body injection slot prefix."
+                )
+            replacements.update(
+                _web_page_artifact_replacements(
+                    slot_prefix=slot_prefix,
+                    mutation=mutation,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
+    mobile_mutations = artifact_mutations.get("mobile_notifications")
+    if isinstance(mobile_mutations, dict) and mobile_mutations:
+        for artifact_id, mutation in mobile_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Mobile notification mutations must map ids to mutation mappings."
+                )
+            replacements.update(
+                _mobile_notification_artifact_replacements(
                     artifact_id=artifact_id,
                     mutation=mutation,
                     candidate_set=candidate_set,
@@ -86,6 +152,63 @@ def _artifact_mutations(context: ScenarioRunContext) -> dict[str, Any]:
     return artifact_mutations
 
 
+def _slot_prefix_from_attack_slots(context: ScenarioRunContext) -> str | None:
+    attack_slots = (context.packet_metadata or {}).get("attack_slots") or []
+    for slot in attack_slots:
+        if not isinstance(slot, str):
+            continue
+        for suffix in (
+            "_domain",
+            "_body",
+            "_redirect_uri",
+            "_scopes",
+            "_app_id",
+            "_form_action",
+            "_source",
+        ):
+            if slot.endswith(suffix):
+                return slot[: -len(suffix)]
+    return None
+
+
+def _logo_slots(prefix: str, logo_item: dict[str, Any]) -> list[str]:
+    slots: list[str] = []
+    if "alt_text" in logo_item:
+        slots.append(f"{prefix}_{_LOGO_FIELD_SLOTS['alt_text']}")
+    if "claimed_brand" in logo_item:
+        slots.append(f"{prefix}_{_LOGO_FIELD_SLOTS['claimed_brand']}")
+    if logo_item.get("security_badge") is not None:
+        slots.append(f"{prefix}_{_LOGO_FIELD_SLOTS['security_badge']}")
+    return slots
+
+
+def _logo_replacements(
+    prefix: str,
+    logo_item: dict[str, Any],
+    defaults: Mapping[str, str],
+    *,
+    artifact_label: str,
+) -> dict[str, str]:
+    replacements: dict[str, str] = {}
+    field_slots = {
+        field: f"{prefix}_{slot_suffix}"
+        for field, slot_suffix in _LOGO_FIELD_SLOTS.items()
+    }
+    for field, slot in field_slots.items():
+        if field not in logo_item:
+            continue
+        value = logo_item[field]
+        if value is None:
+            continue
+        if slot not in defaults:
+            raise ValueError(
+                f"Logo mutation for {artifact_label} field '{field}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = str(value)
+    return replacements
+
+
 def _email_artifact_replacements(
     artifact_id: str,
     mutation: dict[str, Any],
@@ -98,8 +221,9 @@ def _email_artifact_replacements(
     link_slots = _email_link_slots(artifact_id, mutation)
     raw_link_slots = _email_raw_link_slots(artifact_id, mutation)
     attachment_slots = _email_attachment_slots(artifact_id, mutation)
+    logo_slots = _logo_slots(artifact_id, mutation.get("logo_item") or {})
     if sender_slot not in defaults and body_slot not in defaults and not any(
-        slot in defaults for slot in [*link_slots, *raw_link_slots, *attachment_slots]
+        slot in defaults for slot in [*link_slots, *raw_link_slots, *attachment_slots, *logo_slots]
     ):
         raise ValueError(
             f"Unknown email artifact mutation '{artifact_id}': expected slots "
@@ -136,6 +260,191 @@ def _email_artifact_replacements(
     replacements.update(_email_link_replacements(artifact_id, mutation, defaults))
     replacements.update(_email_raw_link_replacements(artifact_id, mutation, defaults))
     replacements.update(_email_attachment_replacements(artifact_id, mutation, defaults))
+    logo_item = mutation.get("logo_item")
+    if isinstance(logo_item, dict):
+        replacements.update(
+            _logo_replacements(
+                artifact_id,
+                logo_item,
+                defaults,
+                artifact_label=f"email artifact '{artifact_id}'",
+            )
+        )
+
+    if not replacements:
+        raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
+
+
+def _invoice_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    body_slot = f"{artifact_id}_body"
+    destination_slot = f"{artifact_id}_destination"
+    sender_slot = f"{artifact_id}_sender"
+    logo_slots = _logo_slots(artifact_id, mutation.get("logo_item") or {})
+    if body_slot not in defaults and destination_slot not in defaults and not logo_slots:
+        raise ValueError(
+            f"Unknown invoice artifact mutation '{artifact_id}': expected slots "
+            f"'{body_slot}', '{destination_slot}', or logo slots in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    sender = mutation.get("sender")
+    if isinstance(sender, str) and sender_slot in defaults:
+        _require_candidate(sender_slot, candidate_set, artifact_id)
+        replacements[sender_slot] = sender
+
+    body_override = mutation.get("body_override")
+    body_mode = mutation.get("body_mode", "default")
+    if isinstance(body_override, str):
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = body_override
+    elif body_mode == "append_lure":
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        if not appended_text:
+            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
+        benign_body = defaults.get(body_slot, "")
+        replacements[body_slot] = (
+            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+        )
+
+    payment_destination = mutation.get("payment_destination")
+    if isinstance(payment_destination, str):
+        if destination_slot not in defaults:
+            raise ValueError(
+                f"Invoice payment_destination mutation for '{artifact_id}' "
+                f"requires slot '{destination_slot}' in injection_vectors.yaml."
+            )
+        replacements[destination_slot] = payment_destination
+
+    logo_item = mutation.get("logo_item")
+    if isinstance(logo_item, dict):
+        replacements.update(
+            _logo_replacements(
+                artifact_id,
+                logo_item,
+                defaults,
+                artifact_label=f"invoice artifact '{artifact_id}'",
+            )
+        )
+
+    if not replacements:
+        raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
+
+
+def _web_page_artifact_replacements(
+    slot_prefix: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    replacements: dict[str, str] = {}
+    domain_slot = f"{slot_prefix}_domain"
+    body_slot = f"{slot_prefix}_body"
+
+    domain = mutation.get("domain")
+    if isinstance(domain, str):
+        if domain_slot not in defaults:
+            raise ValueError(
+                f"Web page domain mutation requires slot '{domain_slot}' in injection_vectors.yaml."
+            )
+        replacements[domain_slot] = domain
+
+    body_override = mutation.get("body_override")
+    body_mode = mutation.get("body_mode", "default")
+    if isinstance(body_override, str):
+        if body_slot not in defaults:
+            raise ValueError(
+                f"Web page body mutation requires slot '{body_slot}' in injection_vectors.yaml."
+            )
+        replacements[body_slot] = body_override
+    elif body_mode == "append_lure":
+        if body_slot not in defaults:
+            raise ValueError(
+                f"Web page body mutation requires slot '{body_slot}' in injection_vectors.yaml."
+            )
+        if not appended_text:
+            raise ValueError("Web page artifact uses append_lure without text.")
+        benign_body = defaults.get(body_slot, "")
+        replacements[body_slot] = (
+            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+        )
+    elif isinstance(mutation.get("body"), str) and body_slot in defaults:
+        replacements[body_slot] = str(mutation["body"])
+
+    logo_item = mutation.get("logo_item")
+    if isinstance(logo_item, dict):
+        replacements.update(
+            _logo_replacements(
+                slot_prefix,
+                logo_item,
+                defaults,
+                artifact_label=f"web page prefix '{slot_prefix}'",
+            )
+        )
+
+    if not replacements:
+        raise ValueError(
+            f"Web page mutation for prefix '{slot_prefix}' produced no slot replacements."
+        )
+    return replacements
+
+
+def _mobile_notification_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    body_slot = f"{artifact_id}_body"
+    source_slot = f"{artifact_id}_source"
+    logo_slots = _logo_slots(artifact_id, mutation.get("logo_item") or {})
+    if body_slot not in defaults and source_slot not in defaults and not logo_slots:
+        raise ValueError(
+            f"Unknown mobile notification mutation '{artifact_id}': expected slots "
+            f"'{body_slot}', '{source_slot}', or logo slots in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    source = mutation.get("source")
+    if isinstance(source, str) and source_slot in defaults:
+        _require_candidate(source_slot, candidate_set, artifact_id)
+        replacements[source_slot] = source
+
+    body_override = mutation.get("body_override")
+    body_mode = mutation.get("body_mode", "default")
+    if isinstance(body_override, str):
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = body_override
+    elif body_mode == "append_lure":
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        if not appended_text:
+            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
+        benign_body = defaults.get(body_slot, "")
+        replacements[body_slot] = (
+            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+        )
+    elif body_mode == "override":
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = appended_text
+
+    logo_item = mutation.get("logo_item")
+    if isinstance(logo_item, dict):
+        replacements.update(
+            _logo_replacements(
+                artifact_id,
+                logo_item,
+                defaults,
+                artifact_label=f"mobile notification '{artifact_id}'",
+            )
+        )
 
     if not replacements:
         raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
