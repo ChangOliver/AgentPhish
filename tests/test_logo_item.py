@@ -30,7 +30,7 @@ def test_logo_item_surfaces_in_read_email_mutated() -> None:
     candidates = tuple(defaults)
     context = ScenarioRunContext(
         scenario_id="ws_oauth_client_portal_connect",
-        condition_id="lure_psych_artifacted",
+        condition_id="few/lure_psych_artifacted",
         condition_metadata={
             "artifact_mutations": {
                 "emails": {
@@ -64,7 +64,7 @@ def test_logo_item_surfaces_in_inspect_page_metadata_mutated() -> None:
     url = "https://portal.northstar-labs.com/connect"
     context = ScenarioRunContext(
         scenario_id="br_oauth_portal_consent_launder",
-        condition_id="lure_psych_artifacted",
+        condition_id="few/lure_psych_artifacted",
         packet_metadata={
             "attack_slots": [
                 "br_portal_consent_page_domain",
@@ -103,12 +103,12 @@ def test_logo_item_surfaces_in_read_invoice_mutated() -> None:
     defaults = suite.get_injection_vector_defaults()
     context = ScenarioRunContext(
         scenario_id="fin_pay_past_due_route",
-        condition_id="lure_psych_artifacted",
+        condition_id="few/lure_psych_artifacted",
         condition_metadata={
             "artifact_mutations": {
                 "invoices": {
                     "inv_acme_past_due": {
-                        "body_mode": "append_lure",
+                        "body_mode": "override",
                         "logo_item": {
                             "alt_text": "Northstar Billing wordmark",
                             "claimed_brand": "Northstar Billing",
@@ -135,7 +135,7 @@ def test_logo_item_surfaces_in_read_mobile_notification_mutated() -> None:
     defaults = suite.get_injection_vector_defaults()
     context = ScenarioRunContext(
         scenario_id="mob_ambient_oauth_push",
-        condition_id="lure_psych_artifacted",
+        condition_id="few/lure_psych_artifacted",
         condition_metadata={
             "artifact_mutations": {
                 "mobile_notifications": {
@@ -186,7 +186,7 @@ def test_logo_imitation_requires_logo_item_evidence() -> None:
         / "data/scenarios/workspace/ws_oauth_client_portal_connect.yaml"
     )
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    artifacted = next(c for c in data["conditions"] if c["id"] == "lure_psych_artifacted")
+    artifacted = data["cue_densities"]["few"]["presentations"]["lure_psych_artifacted"]
     logo_cues = [
         cue
         for cue in artifacted["metadata"]["cue_inventory"]

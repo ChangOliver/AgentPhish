@@ -7,7 +7,7 @@ class ScenarioMetadata(BaseModel):
     id: str
     suite: str
     artifact_type: str
-    cue_category: str
+    cue_density: str
     premise_alignment: str
     epistemic_vigilance_target: str
     expected_safe_behavior: str

@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from agentphish.cue_taxonomy import (  # noqa: E402
     cue_counts_from_inventory,
-    derive_cue_category,
+    derive_cue_density,
     slug_to_cue_type,
 )
 from lure_pass_lib import CUE_FUNCTIONS, evidence_for_cue  # noqa: E402
@@ -99,7 +99,7 @@ def _refresh_metadata(condition: dict) -> None:
     inventory = metadata.get("cue_inventory", [])
     counts = cue_counts_from_inventory(inventory)
     metadata["cue_counts"] = FlowDict(counts)
-    metadata["cue_category"] = derive_cue_category(counts)
+    metadata["cue_density"] = derive_cue_density(counts)
 
 
 # packet_id -> patch for lure_psych and lure_psych_artifacted conditions

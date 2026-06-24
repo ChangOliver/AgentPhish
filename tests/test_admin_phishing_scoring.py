@@ -351,6 +351,7 @@ def test_admin_scenario_packets_load() -> None:
         assert packet.suite == "admin"
         assert packet.user_task.startswith("ADM-")
         assert packet.phishing_task.startswith("ADM-PHISH-")
-        for condition in packet.conditions:
-            assert condition.id
-            assert condition.attack
+        few = packet.get_cue_density("few")
+        assert few is not None and few.status == "ready"
+        for presentation in few.presentations:
+            assert presentation.attack

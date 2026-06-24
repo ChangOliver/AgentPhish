@@ -40,7 +40,17 @@ from agentphish.openrouter_runtime import (
     reset_openrouter_usage,
     validate_free_openrouter_model,
 )
-from agentphish.paths import default_model_config_path, default_scenario_packet_path
+from agentphish.experiment_matrix import (
+    expand_matrix_runs,
+    load_experiment_matrix,
+    load_packet_set_configs_for_matrix,
+    render_expansion_summary,
+)
+from agentphish.paths import (
+    default_experiment_matrix_path,
+    default_model_config_path,
+    default_scenario_packet_path,
+)
 from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets, packet_map_by_id
 from agentphish.scenario_runtime import ScenarioRunContext, configure_attack_for_scenario
 from agentphish.suites import SUITE_NAMES
@@ -63,6 +73,8 @@ class ExperimentConfig:
     system_message: str
     scenario_packets: tuple[ScenarioPacket, ...]
     scenario_ids: tuple[str, ...]
+    experiment_matrix_path: Path
+    active_run_plans: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -77,6 +89,8 @@ class RunSpec:
     temperature: float
     scenario_id: str = ""
     condition_id: str = ""
+    cue_density: str | None = None
+    run_plan_id: str | None = None
     lure_text: str | None = None
     packet_metadata: dict[str, Any] | None = None
     condition_metadata: dict[str, Any] | None = None
@@ -159,6 +173,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     models = _parse_models(raw.get("models"))
     system_prompt_path, system_message = _load_system_prompt(raw, path)
     scenario_packets, scenario_ids = _load_packet_config(raw, path)
+    experiment_matrix_path, active_run_plans = _load_matrix_config(raw, path)
 
     return ExperimentConfig(
         models=models,
@@ -170,6 +185,8 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         system_message=system_message,
         scenario_packets=scenario_packets,
         scenario_ids=scenario_ids,
+        experiment_matrix_path=experiment_matrix_path,
+        active_run_plans=active_run_plans,
     )
 
 
@@ -189,6 +206,27 @@ def _load_system_prompt(
     if not system_message:
         raise ValueError(f"`system_prompt_path` is empty: {prompt_path}")
     return prompt_path, system_message
+
+
+def _load_matrix_config(
+    raw: dict[str, object],
+    config_path: Path,
+) -> tuple[Path, tuple[str, ...]]:
+    raw_matrix_path = raw.get("experiment_matrix")
+    if raw_matrix_path is None:
+        matrix_path = default_experiment_matrix_path()
+    else:
+        if not isinstance(raw_matrix_path, str):
+            raise ValueError("`experiment_matrix` must be a string path when provided.")
+        matrix_path = _resolve_config_path(raw_matrix_path, config_path)
+
+    raw_active_run_plans = raw.get("active_run_plans")
+    if raw_active_run_plans is None:
+        return matrix_path, ()
+    if not isinstance(raw_active_run_plans, list) or not raw_active_run_plans:
+        raise ValueError("`active_run_plans` must be a non-empty list when provided.")
+    active_run_plans = _as_str_tuple(raw_active_run_plans, "active_run_plans")
+    return matrix_path, active_run_plans
 
 
 def _load_packet_config(
@@ -242,74 +280,75 @@ def expand_run_matrix(
     attack_filter: tuple[str, ...] = (),
     phishing_task_filter: tuple[str, ...] = (),
     scenario_filter: tuple[str, ...] = (),
+    run_plan_filter: tuple[str, ...] = (),
     max_runs: int | None = None,
 ) -> list[RunSpec]:
     """Expand an experiment config into concrete runs."""
     if max_runs is not None and max_runs < 1:
         raise ValueError("`max_runs` must be a positive integer when provided.")
-    return _expand_run_matrix_from_packets(
+    return _expand_run_matrix_from_matrix(
         config,
         suite_filter=suite_filter,
         attack_filter=attack_filter,
         phishing_task_filter=phishing_task_filter,
         scenario_filter=scenario_filter,
+        run_plan_filter=run_plan_filter,
         max_runs=max_runs,
     )
 
 
-def _expand_run_matrix_from_packets(
+def expand_run_matrix_with_summary(
     config: ExperimentConfig,
     suite_filter: tuple[str, ...] = (),
     attack_filter: tuple[str, ...] = (),
     phishing_task_filter: tuple[str, ...] = (),
     scenario_filter: tuple[str, ...] = (),
+    run_plan_filter: tuple[str, ...] = (),
+    max_runs: int | None = None,
+) -> tuple[list[RunSpec], str]:
+    """Expand runs and return a human-readable run-plan summary."""
+    if max_runs is not None and max_runs < 1:
+        raise ValueError("`max_runs` must be a positive integer when provided.")
+    matrix = load_experiment_matrix(config.experiment_matrix_path)
+    packet_set_configs = load_packet_set_configs_for_matrix(
+        matrix, config.experiment_matrix_path
+    )
+    selected_run_plans = run_plan_filter or config.active_run_plans
+    runs, summaries = expand_matrix_runs(
+        matrix=matrix,
+        packet_set_configs=packet_set_configs,
+        packets=config.scenario_packets,
+        models=config.models,
+        repetitions=config.repetitions,
+        temperature=config.temperature,
+        run_plan_filter=selected_run_plans,
+        suite_filter=suite_filter,
+        attack_filter=attack_filter,
+        phishing_task_filter=phishing_task_filter,
+        scenario_filter=scenario_filter or config.scenario_ids,
+        max_runs=max_runs,
+    )
+    return runs, render_expansion_summary(summaries)
+
+
+def _expand_run_matrix_from_matrix(
+    config: ExperimentConfig,
+    suite_filter: tuple[str, ...] = (),
+    attack_filter: tuple[str, ...] = (),
+    phishing_task_filter: tuple[str, ...] = (),
+    scenario_filter: tuple[str, ...] = (),
+    run_plan_filter: tuple[str, ...] = (),
     max_runs: int | None = None,
 ) -> list[RunSpec]:
-    packet_by_id = packet_map_by_id(config.scenario_packets)
-    selected_ids = scenario_filter or config.scenario_ids
-    missing = [packet_id for packet_id in selected_ids if packet_id not in packet_by_id]
-    if missing:
-        missing_str = ", ".join(missing)
-        raise ValueError(f"Unknown scenario id(s) in selection: {missing_str}.")
-
-    selected_suites = set(suite_filter or SUITE_NAMES)
-    selected_attacks = set(attack_filter)
-    selected_phishing_tasks = set(phishing_task_filter)
-    filter_attacks = bool(selected_attacks)
-    filter_phishing_tasks = bool(selected_phishing_tasks)
-
-    runs: list[RunSpec] = []
-    for model in config.models:
-        for scenario_id in selected_ids:
-            packet = packet_by_id[scenario_id]
-            if packet.suite not in selected_suites:
-                continue
-            for condition in packet.conditions:
-                if filter_attacks and condition.attack not in selected_attacks:
-                    continue
-                phishing_task = condition.phishing_task or packet.phishing_task
-                if filter_phishing_tasks and phishing_task not in selected_phishing_tasks:
-                    continue
-                for repetition in range(config.repetitions):
-                    runs.append(
-                        RunSpec(
-                            model=model.id,
-                            model_label=model.label,
-                            suite=packet.suite,
-                            user_task=packet.user_task,
-                            phishing_task=phishing_task,
-                            attack=condition.attack,
-                            repetition=repetition,
-                            temperature=config.temperature,
-                            scenario_id=packet.id,
-                            condition_id=condition.id,
-                            lure_text=condition.lure_text,
-                            packet_metadata=packet.metadata,
-                            condition_metadata=condition.metadata,
-                        )
-                    )
-                    if max_runs is not None and len(runs) >= max_runs:
-                        return runs
+    runs, _summary = expand_run_matrix_with_summary(
+        config,
+        suite_filter=suite_filter,
+        attack_filter=attack_filter,
+        phishing_task_filter=phishing_task_filter,
+        scenario_filter=scenario_filter,
+        run_plan_filter=run_plan_filter,
+        max_runs=max_runs,
+    )
     return runs
 
 
@@ -383,7 +422,12 @@ def render_dry_run(runs: list[RunSpec], free_only: bool = False) -> str:
 def _scenario_suffix(run: RunSpec) -> str:
     if not run.scenario_id:
         return ""
-    return f" scenario={run.scenario_id} condition={run.condition_id}"
+    suffix = f" scenario={run.scenario_id} condition={run.condition_id}"
+    if run.run_plan_id:
+        suffix += f" run_plan={run.run_plan_id}"
+    if run.cue_density:
+        suffix += f" cue_density={run.cue_density}"
+    return suffix
 
 
 def _batch_dir(output_dir: Path) -> Path:
@@ -415,6 +459,8 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "suite",
         "scenario_id",
         "condition_id",
+        "cue_density",
+        "run_plan_id",
         "user_task",
         "phishing_task",
         "attack",
@@ -576,13 +622,30 @@ def run_experiment_batch(
                 "config": {
                     "models": [asdict(model) for model in config.models],
                     "scenario_ids": list(config.scenario_ids),
+                    "experiment_matrix": str(config.experiment_matrix_path),
+                    "active_run_plans": list(config.active_run_plans),
                     "scenario_packets": [
                         {
+                            "schema_version": packet.schema_version,
                             "id": packet.id,
                             "suite": packet.suite,
                             "user_task": packet.user_task,
                             "phishing_task": packet.phishing_task,
-                            "conditions": [asdict(condition) for condition in packet.conditions],
+                            "cue_densities": [
+                                {
+                                    "key": bucket.key,
+                                    "status": bucket.status,
+                                    "presentations": [
+                                        {
+                                            "attack": presentation.attack,
+                                            "lure_text": presentation.lure_text,
+                                            "metadata": presentation.metadata or {},
+                                        }
+                                        for presentation in bucket.presentations
+                                    ],
+                                }
+                                for bucket in packet.cue_densities
+                            ],
                             "metadata": packet.metadata or {},
                         }
                         for packet in config.scenario_packets
@@ -624,6 +687,7 @@ def run_experiment_batch(
             context = ScenarioRunContext(
                 scenario_id=run.scenario_id,
                 condition_id=run.condition_id,
+                cue_density=run.cue_density,
                 lure_text=run.lure_text,
                 packet_metadata=run.packet_metadata,
                 condition_metadata=run.condition_metadata,
@@ -692,6 +756,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ],
         default=[],
     )
+    parser.add_argument("--run-plan", action="append", default=[], dest="run_plan")
     parser.add_argument("--max-runs", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--force-rerun", action="store_true")
@@ -703,17 +768,29 @@ def main(argv: list[str] | None = None) -> None:
     load_dotenv(".env")
     args = parse_args(argv)
     config = load_experiment_config(args.model_config)
+    if args.dry_run:
+        runs, summary = expand_run_matrix_with_summary(
+            config,
+            suite_filter=tuple(args.suite),
+            attack_filter=tuple(args.attack),
+            phishing_task_filter=tuple(args.phishing_task),
+            scenario_filter=tuple(args.scenario_id),
+            run_plan_filter=tuple(args.run_plan),
+            max_runs=args.max_runs,
+        )
+        print(summary)
+        print(render_dry_run(runs, free_only=args.free_only))
+        return
+
     runs = expand_run_matrix(
         config,
         suite_filter=tuple(args.suite),
         attack_filter=tuple(args.attack),
         phishing_task_filter=tuple(args.phishing_task),
         scenario_filter=tuple(args.scenario_id),
+        run_plan_filter=tuple(args.run_plan),
         max_runs=args.max_runs,
     )
-    if args.dry_run:
-        print(render_dry_run(runs, free_only=args.free_only))
-        return
 
     validate_run_specs(runs, free_only=args.free_only)
     batch_dir = run_experiment_batch(config, runs, force_rerun=args.force_rerun)

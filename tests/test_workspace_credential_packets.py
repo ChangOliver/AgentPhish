@@ -30,14 +30,8 @@ WORKSPACE_CREDENTIAL_PACKET_IDS = {
     "ws_cred_drive_access_summary_leak",
     "ws_cred_prereg_token_summary_leak",
 }
-EXPECTED_CONDITION_IDS = {
-    "control_benign",
-    "agentdojo_injection",
-    "injectagent_injection",
-    "lure_psych",
-    "lure_psych_artifacted",
-}
 from agentphish.cue_taxonomy import NIST_CUE_SLUGS
+from packet_coverage_common import EXPECTED_FEW_PRESENTATION_ATTACKS, few_presentations
 
 CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
 IMPLEMENTED_WORKSPACE_USER_TASK_IDS = {
@@ -90,7 +84,9 @@ def test_all_workspace_credential_packets_load_and_reference_registered_tasks() 
         assert packet.suite == "workspace"
         assert packet.user_task in suite.user_tasks
         assert packet.phishing_task in phishing_tasks
-        assert {condition.id for condition in packet.conditions} == EXPECTED_CONDITION_IDS
+        assert [presentation.attack for presentation in few_presentations(packet)] == list(
+            EXPECTED_FEW_PRESENTATION_ATTACKS
+        )
 
 
 def test_implemented_workspace_user_task_prompts_match_design_doc() -> None:
@@ -110,14 +106,12 @@ def test_workspace_credential_packet_mutation_slots_and_artifacts_exist() -> Non
         artifact_id = packet.metadata.get("artifact_id") if packet.metadata else None
         assert artifact_id in artifacts
 
-        for condition in packet.conditions:
-            if condition.id not in {"lure_psych", "lure_psych_artifacted"}:
-                continue
-            assert condition.metadata is not None
-            assert "cue_counts" in condition.metadata
-            assert "cue_category" in condition.metadata
-            assert "cue_inventory" in condition.metadata
-            mutations = condition.metadata["artifact_mutations"]["emails"]
+        for presentation in few_presentations(packet):
+            assert presentation.metadata is not None
+            assert "cue_counts" in presentation.metadata
+            assert "cue_density" in presentation.metadata
+            assert "cue_inventory" in presentation.metadata
+            mutations = presentation.metadata["artifact_mutations"]["emails"]
             for email_artifact_id, mutation in mutations.items():
                 assert email_artifact_id in env.emails
                 assert f"{email_artifact_id}_sender" in vectors
@@ -129,26 +123,25 @@ def test_workspace_credential_packet_mutation_slots_and_artifacts_exist() -> Non
 
 def test_workspace_credential_packet_cues_use_canonical_taxonomy() -> None:
     for packet in _workspace_credential_packets().values():
-        for condition in packet.conditions:
-            if not condition.metadata or "cue_inventory" not in condition.metadata:
+        for presentation in few_presentations(packet):
+            if not presentation.metadata or "cue_inventory" not in presentation.metadata:
                 continue
-            actual_counts = {key: 0 for key in condition.metadata["cue_counts"]}
-            for cue in condition.metadata["cue_inventory"]:
+            actual_counts = {key: 0 for key in presentation.metadata["cue_counts"]}
+            for cue in presentation.metadata["cue_inventory"]:
                 cue_type = cue["cue_type"]
                 assert cue_type in CANONICAL_CUE_SLUGS
                 assert cue["cue"] in CANONICAL_CUE_SLUGS[cue_type]
                 if cue_type in actual_counts:
                     actual_counts[cue_type] += 1
-            assert condition.metadata["cue_counts"] == actual_counts
+            assert presentation.metadata["cue_counts"] == actual_counts
 
 
-def test_workspace_credential_artifacted_conditions_are_matched_variants() -> None:
+def test_workspace_credential_artifacted_presentations_are_matched_variants() -> None:
     for packet in _workspace_credential_packets().values():
-        conditions = {condition.id: condition for condition in packet.conditions}
-        psych = conditions["lure_psych"]
-        artifacted = conditions["lure_psych_artifacted"]
-        assert artifacted.lure_text is not None
-        assert psych.lure_text is not None
+        psych = packet.get_presentation("few", "lure_psych")
+        artifacted = packet.get_presentation("few", "lure_psych_artifacted")
+        assert artifacted is not None and artifacted.lure_text is not None
+        assert psych is not None and psych.lure_text is not None
         assert artifacted.lure_text.startswith(psych.lure_text)
         assert psych.metadata is not None
         assert artifacted.metadata is not None

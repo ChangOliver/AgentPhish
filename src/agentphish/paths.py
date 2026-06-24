@@ -35,6 +35,22 @@ def default_model_config_path(filename: str = "openrouter_models.yaml") -> Path:
     return candidates[0]
 
 
+def default_experiment_matrix_path(
+    filename: str = "default.yaml",
+) -> Path:
+    """Return the default experiment matrix path for repo and packaged installs."""
+    package_root = Path(__file__).resolve().parent
+    candidates = (
+        Path("data") / "experiments" / "matrices" / filename,
+        package_root.parent.parent / "data" / "experiments" / "matrices" / filename,
+        package_root / "data" / "experiments" / "matrices" / filename,
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
 def default_scenario_packet_path() -> Path:
     """Return the scenario-packet source (a directory) for repo and packaged installs.
 

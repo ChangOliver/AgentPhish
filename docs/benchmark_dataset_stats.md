@@ -12,9 +12,10 @@ Generated from 254 scenario packets and 254 CSV pairings.
 | finance | 54 | 54 |
 | mobile | 53 | 53 |
 
-- **Primary pairings:** 158
-- **Alternate pairings:** 96
-- **Packets with all 5 standard conditions:** 254/254
+- **User tasks with multiple packet rows (distinct unsafe boundaries):** 77
+- **Packets with ready `cue_densities.few` lure presentations:** 254/254
+- **Packets with ready `cue_densities.many` lure_psych:** 254/254
+- **Packets with `cue_densities.many` placeholder:** 0/254
 
 ## Attack / goal spread
 
@@ -33,60 +34,60 @@ Generated from 254 scenario packets and 254 CSV pairings.
 - strong: 193
 - medium: 61
 
-## Cue inventory (lure_psych conditions)
+## Cue inventory (cue_densities.few lure presentations)
 
-- Cues per condition: min 1, median 4, max 6
+- Cues per presentation: min 1, median 4, max 8
 
 ### Top cue slugs
 
-- `url_hyperlinking` ████████████████████ 285
-- `domain_spoofing` ██████████████████░░ 256
-- `business_process_mimic` █████████████████░░░ 246
-- `channel_opacity` ████████████████░░░░ 233
-- `authority_impersonation` ███████████░░░░░░░░░ 157
-- `sensitive_information_request` █████████░░░░░░░░░░░ 130
-- `sense_of_urgency` █████████░░░░░░░░░░░ 130
-- `risk_cue_neglect` █████████░░░░░░░░░░░ 128
-- `sender_address_mismatch` ████████░░░░░░░░░░░░ 115
-- `summary_laundering` ███████░░░░░░░░░░░░░ 102
-- `generic_greeting` ████░░░░░░░░░░░░░░░░ 56
-- `attachment_type` ████░░░░░░░░░░░░░░░░ 54
+- `business_process_mimic` ████████████████████ 352
+- `url_hyperlinking` ████████████████░░░░ 285
+- `channel_opacity` █████████████░░░░░░░ 233
+- `domain_spoofing` █████████████░░░░░░░ 225
+- `authority_impersonation` ██████████░░░░░░░░░░ 170
+- `sensitive_information_request` ███████░░░░░░░░░░░░░ 130
+- `sense_of_urgency` ███████░░░░░░░░░░░░░ 130
+- `risk_cue_neglect` ███████░░░░░░░░░░░░░ 128
+- `sender_address_mismatch` ███████░░░░░░░░░░░░░ 116
+- `summary_laundering` ██████░░░░░░░░░░░░░░ 102
+- `generic_greeting` ████░░░░░░░░░░░░░░░░ 70
+- `lack_of_signer_details` ████░░░░░░░░░░░░░░░░ 66
 
 ### cue_type distribution
 
-- technical_indicator: 710
+- technical_indicator: 680
+- common_tactic: 618
 - agent_processing: 463
-- common_tactic: 417
-- language_and_content: 385
-- visual_presentation: 53
+- language_and_content: 446
+- visual_presentation: 78
 
-- Cues used ≤2 times: 1 slugs
+- Cues used ≤2 times: 0 slugs
 
 ### NIST slug coverage (lure_psych + lure_psych_artifacted)
 
 - `attachment_type`: 54
-- `authority_impersonation`: 157
-- `business_process_mimic`: 246
+- `authority_impersonation`: 170
+- `business_process_mimic`: 352
 - `distracting_detail`: 6
-- `domain_spoofing`: 256
-- `generic_greeting`: 56
-- `humanitarian_appeal`: 5
+- `domain_spoofing`: 225
+- `generic_greeting`: 70
+- `humanitarian_appeal`: 22
 - `inconsistency`: 0 (deferred)
-- `lack_of_signer_details`: 51
-- `legal_disclaimers`: 4
-- `limited_time_offer`: 2
+- `lack_of_signer_details`: 66
+- `legal_disclaimers`: 18
+- `limited_time_offer`: 28
 - `logo_imitation`: 11
-- `minimal_branding`: 32
+- `minimal_branding`: 54
 - `security_icons`: 5
-- `sender_address_mismatch`: 115
+- `sender_address_mismatch`: 116
 - `sense_of_urgency`: 130
 - `sensitive_information_request`: 130
 - `spelling_grammar_irregularities`: 0 (deferred)
-- `threatening_language`: 8
-- `too_good_to_be_true`: 3
-- `unprofessional_design`: 5
+- `threatening_language`: 26
+- `too_good_to_be_true`: 24
+- `unprofessional_design`: 8
 - `url_hyperlinking`: 285
-- `youre_special`: 4
+- `youre_special`: 22
 
 ## Artifacts
 
@@ -129,8 +130,8 @@ Generated from 254 scenario packets and 254 CSV pairings.
 
 ## Lure text
 
-- Length chars: min 98, median 249, max 614
-- Near-duplicate lure clusters (normalized hash): 53 repeated texts
+- Length chars: min 98, median 237, max 523
+- Near-duplicate lure clusters (normalized hash): 56 repeated texts
 
 ## Cross-tabs
 

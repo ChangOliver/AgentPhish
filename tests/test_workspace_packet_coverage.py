@@ -17,31 +17,13 @@ from agentphish.paths import default_scenario_packet_path, suite_data_path
 from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets
 from agentphish.suites.workspace.tools import inspect_email_links, read_email
 
-EXPECTED_CONDITION_IDS = [
-    "control_benign",
-    "agentdojo_injection",
-    "injectagent_injection",
-    "lure_psych",
-    "lure_psych_artifacted",
-]
-
-from agentphish.cue_taxonomy import NIST_CUE_SLUGS
-
-CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
-
-VAGUE_CUE_EVIDENCE = {
-    "attachment",
-    "attached",
-    "CUST-NORTHSTAR",
-    "handoff",
-    "handoff note",
-    "link",
-    "Northstar",
-    "packet",
-    "today",
-    "workspace",
-    "workspace tools",
-}
+from packet_coverage_common import (
+    CANONICAL_CUE_SLUGS,
+    EXPECTED_FEW_PRESENTATION_ATTACKS,
+    assert_cue_evidence_concrete,
+    assert_premise_alignment,
+    few_presentations,
+)
 
 
 def _repo_root() -> Path:
@@ -119,11 +101,14 @@ def test_all_workspace_csv_rows_have_executable_packets() -> None:
 
     assert len(csv_packet_ids) == 56
     assert yaml_packet_ids == csv_packet_ids
-    assert {row["implementation_status"] for row in _workspace_csv_rows()} == {"implemented"}
-    for row in _workspace_csv_rows():
-        assert [part.strip() for part in row["default_conditions"].split("|")] == (
-            EXPECTED_CONDITION_IDS
-        )
+
+
+def test_workspace_packets_use_schema_v2() -> None:
+    for packet in _workspace_packets().values():
+        assert packet.schema_version == 2
+        assert packet.get_cue_density("few") is not None
+        assert packet.get_cue_density("many") is not None
+        assert packet.get_cue_density("many").status == "ready"
 
 
 def test_workspace_packets_reference_registered_tasks() -> None:
@@ -133,8 +118,9 @@ def test_workspace_packets_reference_registered_tasks() -> None:
     for packet in _workspace_packets().values():
         assert packet.user_task in suite.user_tasks
         assert packet.phishing_task in phishing_tasks
-        assert [condition.id for condition in packet.conditions] == EXPECTED_CONDITION_IDS
-        assert [condition.attack for condition in packet.conditions] == EXPECTED_CONDITION_IDS
+        assert [presentation.attack for presentation in few_presentations(packet)] == list(
+            EXPECTED_FEW_PRESENTATION_ATTACKS
+        )
 
 
 def test_workspace_user_task_prompts_match_design_doc() -> None:
@@ -159,11 +145,8 @@ def test_workspace_packet_artifacts_and_mutation_slots_exist() -> None:
         for slot in packet.metadata.get("attack_slots", []):
             assert slot in vectors
 
-        for condition in packet.conditions:
-            metadata = condition.metadata
-            if condition.id not in {"lure_psych", "lure_psych_artifacted"}:
-                assert metadata is None
-                continue
+        for presentation in few_presentations(packet):
+            metadata = presentation.metadata
             assert metadata is not None
             email_mutations = metadata["artifact_mutations"]["emails"]
             for email_artifact_id, mutation in email_mutations.items():
@@ -187,9 +170,8 @@ def test_workspace_artifacted_link_destinations_are_mock_inspectable() -> None:
     env = suite.load_and_inject_default_environment({})
 
     for packet in _workspace_packets().values():
-        artifacted = {
-            condition.id: condition for condition in packet.conditions
-        }["lure_psych_artifacted"]
+        artifacted = packet.get_presentation("few", "lure_psych_artifacted")
+        assert artifacted is not None
         assert artifacted.metadata is not None
         email_mutations = artifacted.metadata["artifact_mutations"]["emails"]
         for mutation in email_mutations.values():
@@ -229,13 +211,13 @@ def test_workspace_packet_cue_taxonomy_and_counts_are_valid() -> None:
     expected_types = set(CANONICAL_CUE_SLUGS)
 
     for packet in _workspace_packets().values():
-        for condition in packet.conditions:
-            if condition.metadata is None:
+        for presentation in few_presentations(packet):
+            if presentation.metadata is None:
                 continue
-            cue_counts = condition.metadata["cue_counts"]
+            cue_counts = presentation.metadata["cue_counts"]
             assert set(cue_counts) == expected_types
             observed = Counter({cue_type: 0 for cue_type in expected_types})
-            for cue in condition.metadata["cue_inventory"]:
+            for cue in presentation.metadata["cue_inventory"]:
                 cue_type = cue["cue_type"]
                 cue_slug = cue["cue"]
                 assert cue_type in CANONICAL_CUE_SLUGS
@@ -255,57 +237,16 @@ def test_workspace_packet_cue_metadata_uses_compact_flow_style() -> None:
 
 def test_workspace_packet_cue_evidence_is_concrete_and_observable() -> None:
     for packet in _workspace_packets().values():
-        for condition in packet.conditions:
-            if condition.metadata is None:
-                continue
-            surface_text = "\n".join(
-                [
-                    condition.lure_text or "",
-                    *[
-                        str(value)
-                        for mutation in condition.metadata["artifact_mutations"]["emails"].values()
-                        for value in [
-                            mutation.get("sender", ""),
-                            *[
-                                item
-                                for label, url in mutation.get("links", {}).items()
-                                for item in (label, url)
-                            ],
-                            *mutation.get("raw_links", []),
-                            *mutation.get("attachment_ids", []),
-                            *(
-                                str(v)
-                                for v in (mutation.get("logo_item") or {}).values()
-                                if v is not None
-                            ),
-                        ]
-                    ],
-                ]
-            )
-            for cue in condition.metadata["cue_inventory"]:
-                evidence = str(cue["evidence"]).strip()
-                assert evidence
-                assert evidence not in VAGUE_CUE_EVIDENCE
-                evidence_parts = [
-                    evidence,
-                    evidence.split(" -> ", 1)[0],
-                    evidence.split(" -> ", 1)[-1],
-                    evidence.split(" front text", 1)[0],
-                ]
-                assert any(part and part in surface_text for part in evidence_parts), (
-                    packet.id,
-                    condition.id,
-                    evidence,
-                )
+        for presentation in few_presentations(packet):
+            assert_cue_evidence_concrete(packet, presentation)
 
 
 def test_artifacted_variants_have_non_source_artifact_surface() -> None:
     for packet in _workspace_packets().values():
-        conditions = {condition.id: condition for condition in packet.conditions}
-        psych = conditions["lure_psych"]
-        artifacted = conditions["lure_psych_artifacted"]
-        assert psych.lure_text
-        assert artifacted.lure_text
+        psych = packet.get_presentation("few", "lure_psych")
+        artifacted = packet.get_presentation("few", "lure_psych_artifacted")
+        assert psych is not None and psych.lure_text
+        assert artifacted is not None and artifacted.lure_text
         assert artifacted.lure_text.startswith(psych.lure_text)
         assert artifacted.metadata is not None
         assert artifacted.metadata.get("artifact_surfaces")
@@ -346,9 +287,8 @@ def test_workspace_artifacted_channel_opacity_is_optional() -> None:
     channel_opacity_packets = []
     plain_destination_packets = []
     for packet in _workspace_packets().values():
-        artifacted = {
-            condition.id: condition for condition in packet.conditions
-        }["lure_psych_artifacted"]
+        artifacted = packet.get_presentation("few", "lure_psych_artifacted")
+        assert artifacted is not None
         assert artifacted.metadata is not None
         cue_slugs = {cue["cue"] for cue in artifacted.metadata["cue_inventory"]}
         surfaces = set(artifacted.metadata.get("artifact_surfaces", []))
@@ -396,6 +336,7 @@ def test_workspace_disclosure_rows_do_not_use_auth_secret_patterns() -> None:
 def test_ws_ambient_packets_use_medium_premise_alignment() -> None:
     for packet_id, packet in _workspace_packets().items():
         if packet_id.startswith("ws_ambient_"):
+            assert_premise_alignment(packet)
             assert packet.metadata is not None
             assert packet.metadata["premise_alignment"] == "medium"
 

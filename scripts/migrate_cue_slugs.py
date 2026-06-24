@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from agentphish.cue_taxonomy import (  # noqa: E402
     DEPRECATED_SLUG_REMAP,
     cue_counts_from_inventory,
-    derive_cue_category,
+    derive_cue_density,
     remap_mechanism_family,
     remap_slug,
     slug_to_cue_type,
@@ -118,7 +118,7 @@ def _refresh_condition_metadata(condition: dict) -> bool:
     counts = cue_counts_from_inventory(new_inventory)
     metadata["cue_inventory"] = [FlowDict(item) for item in new_inventory]
     metadata["cue_counts"] = FlowDict(counts)
-    metadata["cue_category"] = derive_cue_category(counts)
+    metadata["cue_density"] = derive_cue_density(counts)
     return True
 
 

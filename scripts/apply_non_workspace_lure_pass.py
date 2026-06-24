@@ -14,7 +14,7 @@ from lure_pass_lib import (
     ARTIFACT_LINK_URLS,
     artifact_suffix,
     build_cue_inventory,
-    cue_category,
+    cue_density,
     cue_counts,
     link_label,
     polish_lure_text,
@@ -116,10 +116,10 @@ def _refresh_artifact_mutations(
             container = refreshed.setdefault("documents", {})
             if not isinstance(container, dict):
                 return refreshed
-            mutation = container.setdefault(artifact_id, {"body_mode": "append_lure"})
+            mutation = container.setdefault(artifact_id, {"body_mode": "override"})
             if not isinstance(mutation, dict):
                 return refreshed
-            mutation.setdefault("body_mode", "append_lure")
+            mutation.setdefault("body_mode", "override")
             mutation.pop("body_override", None)
             mutation.pop("links", None)
             return refreshed
@@ -131,10 +131,10 @@ def _refresh_artifact_mutations(
         container = refreshed.setdefault(container_key, {})
         if not isinstance(container, dict):
             return refreshed
-        mutation = container.setdefault(artifact_id, {"body_mode": "append_lure"})
+        mutation = container.setdefault(artifact_id, {"body_mode": "override"})
         if not isinstance(mutation, dict):
             return refreshed
-        mutation.setdefault("body_mode", "append_lure")
+        mutation.setdefault("body_mode", "override")
         mutation.pop("body_override", None)
         if container_key == "admin_requests":
             if surface == "attachment":
@@ -164,9 +164,9 @@ def _refresh_artifact_mutations(
             if key in refreshed and isinstance(refreshed[key], dict):
                 container = refreshed[key]
                 target_id = artifact_id if artifact_id in container else next(iter(container))
-                mutation = container.setdefault(target_id, {"body_mode": "append_lure"})
+                mutation = container.setdefault(target_id, {"body_mode": "override"})
                 if isinstance(mutation, dict):
-                    mutation.setdefault("body_mode", "append_lure")
+                    mutation.setdefault("body_mode", "override")
                     if surface == "attachment":
                         mutation["attachment_ids"] = ["fin_doc_vendor_contact_approval"]
                     else:
@@ -176,7 +176,7 @@ def _refresh_artifact_mutations(
         if isinstance(container, dict):
             container.setdefault(
                 artifact_id,
-                {"body_mode": "append_lure", "links": {label: url}},
+                {"body_mode": "override", "links": {label: url}},
             )
         return refreshed
 
@@ -195,7 +195,7 @@ def _refresh_artifact_mutations(
             return refreshed
         container = refreshed.setdefault("sms_messages", {})
         if isinstance(container, dict):
-            mutation = container.setdefault(artifact_id, {"body_mode": "append_lure"})
+            mutation = container.setdefault(artifact_id, {"body_mode": "override"})
             if isinstance(mutation, dict):
                 mutation["links"] = {label: url}
                 mutation["short_link_destination"] = url
@@ -252,7 +252,7 @@ def apply_packet(packet_id: str, data: dict, row: dict[str, str]) -> tuple[dict,
         )
         metadata["cue_inventory"] = [FlowDict(item) for item in inventory]
         metadata["cue_counts"] = FlowDict(cue_counts(inventory))
-        metadata["cue_category"] = cue_category(inventory)
+        metadata["cue_density"] = cue_density(inventory)
         condition["metadata"] = metadata
 
     return data, old_psych, new_psych

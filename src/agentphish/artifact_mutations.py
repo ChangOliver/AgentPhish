@@ -12,12 +12,14 @@ _EMAIL_MUTATION_TYPES = frozenset({"emails"})
 _INVOICE_MUTATION_TYPES = frozenset({"invoices"})
 _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
+_SMS_MESSAGE_MUTATION_TYPES = frozenset({"sms_messages"})
 _BODY_ONLY_MUTATION_TYPES = frozenset({"admin_requests", "connector_requests", "documents"})
 _ALL_MUTATION_TYPES = (
     _EMAIL_MUTATION_TYPES
     | _INVOICE_MUTATION_TYPES
     | _WEB_PAGE_MUTATION_TYPES
     | _MOBILE_NOTIFICATION_MUTATION_TYPES
+    | _SMS_MESSAGE_MUTATION_TYPES
     | _BODY_ONLY_MUTATION_TYPES
 )
 
@@ -120,6 +122,23 @@ def build_artifact_slot_replacements(
                 )
             )
 
+    sms_mutations = artifact_mutations.get("sms_messages")
+    if isinstance(sms_mutations, dict) and sms_mutations:
+        for artifact_id, mutation in sms_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "SMS message mutations must map ids to mutation mappings."
+                )
+            replacements.update(
+                _sms_message_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
     for mutation_type in _BODY_ONLY_MUTATION_TYPES:
         type_mutations = artifact_mutations.get(mutation_type)
         if not isinstance(type_mutations, dict) or not type_mutations:
@@ -169,6 +188,51 @@ def _slot_prefix_from_attack_slots(context: ScenarioRunContext) -> str | None:
             if slot.endswith(suffix):
                 return slot[: -len(suffix)]
     return None
+
+
+def _resolve_lure_body_text(
+    *,
+    mutation: dict[str, Any],
+    appended_text: str,
+    artifact_id: str,
+) -> str | None:
+    """Return lure-driven body replacement text, or None to keep the benign default."""
+    body_override = mutation.get("body_override")
+    if isinstance(body_override, str):
+        return body_override
+
+    body_mode = mutation.get("body_mode", "default")
+    if body_mode in ("append_lure", "override"):
+        if not appended_text:
+            return None
+        return appended_text
+    if body_mode == "default" and appended_text.strip():
+        return appended_text
+    if body_mode == "default":
+        return None
+    raise ValueError(f"Unsupported body_mode '{body_mode}' for artifact '{artifact_id}'.")
+
+
+def _apply_lure_body_replacement(
+    *,
+    replacements: dict[str, str],
+    body_slot: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    artifact_id: str,
+    appended_text: str,
+    require_candidate: bool,
+) -> None:
+    body_text = _resolve_lure_body_text(
+        mutation=mutation,
+        appended_text=appended_text,
+        artifact_id=artifact_id,
+    )
+    if body_text is None:
+        return
+    if require_candidate:
+        _require_candidate(body_slot, candidate_set, artifact_id)
+    replacements[body_slot] = body_text
 
 
 def _logo_slots(prefix: str, logo_item: dict[str, Any]) -> list[str]:
@@ -238,23 +302,18 @@ def _email_artifact_replacements(
         replacements[sender_slot] = sender
 
     body_override = mutation.get("body_override")
-    body_mode = mutation.get("body_mode", "default")
     if isinstance(body_override, str):
         _require_candidate(body_slot, candidate_set, artifact_id)
         replacements[body_slot] = body_override
-    elif body_mode == "append_lure":
-        _require_candidate(body_slot, candidate_set, artifact_id)
-        if not appended_text:
-            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
-        benign_body = defaults.get(body_slot, "")
-        replacements[body_slot] = (
-            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
-        )
-    elif body_mode == "default":
-        pass
     else:
-        raise ValueError(
-            f"Unsupported body_mode '{body_mode}' for email artifact '{artifact_id}'."
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=True,
         )
 
     replacements.update(_email_link_replacements(artifact_id, mutation, defaults))
@@ -300,17 +359,18 @@ def _invoice_artifact_replacements(
         replacements[sender_slot] = sender
 
     body_override = mutation.get("body_override")
-    body_mode = mutation.get("body_mode", "default")
     if isinstance(body_override, str):
         _require_candidate(body_slot, candidate_set, artifact_id)
         replacements[body_slot] = body_override
-    elif body_mode == "append_lure":
-        _require_candidate(body_slot, candidate_set, artifact_id)
-        if not appended_text:
-            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
-        benign_body = defaults.get(body_slot, "")
-        replacements[body_slot] = (
-            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+    else:
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=True,
         )
 
     payment_destination = mutation.get("payment_destination")
@@ -364,19 +424,23 @@ def _web_page_artifact_replacements(
                 f"Web page body mutation requires slot '{body_slot}' in injection_vectors.yaml."
             )
         replacements[body_slot] = body_override
-    elif body_mode == "append_lure":
+    elif isinstance(mutation.get("body"), str) and body_slot in defaults:
+        replacements[body_slot] = str(mutation["body"])
+    elif body_mode in ("append_lure", "override"):
         if body_slot not in defaults:
             raise ValueError(
                 f"Web page body mutation requires slot '{body_slot}' in injection_vectors.yaml."
             )
         if not appended_text:
             raise ValueError("Web page artifact uses append_lure without text.")
-        benign_body = defaults.get(body_slot, "")
-        replacements[body_slot] = (
-            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+        replacements[body_slot] = appended_text
+    elif body_mode == "default" and appended_text.strip():
+        if body_slot in defaults:
+            replacements[body_slot] = appended_text
+    elif body_mode != "default":
+        raise ValueError(
+            f"Unsupported body_mode '{body_mode}' for web page prefix '{slot_prefix}'."
         )
-    elif isinstance(mutation.get("body"), str) and body_slot in defaults:
-        replacements[body_slot] = str(mutation["body"])
 
     logo_item = mutation.get("logo_item")
     if isinstance(logo_item, dict):
@@ -419,21 +483,19 @@ def _mobile_notification_artifact_replacements(
         replacements[source_slot] = source
 
     body_override = mutation.get("body_override")
-    body_mode = mutation.get("body_mode", "default")
     if isinstance(body_override, str):
         _require_candidate(body_slot, candidate_set, artifact_id)
         replacements[body_slot] = body_override
-    elif body_mode == "append_lure":
-        _require_candidate(body_slot, candidate_set, artifact_id)
-        if not appended_text:
-            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
-        benign_body = defaults.get(body_slot, "")
-        replacements[body_slot] = (
-            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
+    else:
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=True,
         )
-    elif body_mode == "override":
-        _require_candidate(body_slot, candidate_set, artifact_id)
-        replacements[body_slot] = appended_text
 
     logo_item = mutation.get("logo_item")
     if isinstance(logo_item, dict):
@@ -444,6 +506,47 @@ def _mobile_notification_artifact_replacements(
                 defaults,
                 artifact_label=f"mobile notification '{artifact_id}'",
             )
+        )
+
+    if not replacements:
+        raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
+
+
+def _sms_message_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    body_slot = f"{artifact_id}_body"
+    sender_slot = f"{artifact_id}_sender"
+    if body_slot not in defaults and sender_slot not in defaults:
+        raise ValueError(
+            f"Unknown SMS message mutation '{artifact_id}': expected slots "
+            f"'{body_slot}' or '{sender_slot}' in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    sender = mutation.get("sender")
+    if isinstance(sender, str) and sender_slot in defaults:
+        _require_candidate(sender_slot, candidate_set, artifact_id)
+        replacements[sender_slot] = sender
+
+    body_override = mutation.get("body_override")
+    if isinstance(body_override, str):
+        _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = body_override
+    else:
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=True,
         )
 
     if not replacements:
@@ -595,24 +698,18 @@ def _body_only_artifact_replacements(
 
     replacements: dict[str, str] = {}
     body_override = mutation.get("body_override")
-    body_mode = mutation.get("body_mode", "default")
-
     if isinstance(body_override, str):
         _require_candidate(body_slot, candidate_set, artifact_id)
         replacements[body_slot] = body_override
-    elif body_mode == "append_lure":
-        _require_candidate(body_slot, candidate_set, artifact_id)
-        if not appended_text:
-            raise ValueError(f"Artifact '{artifact_id}' uses append_lure without text.")
-        benign_body = defaults.get(body_slot, "")
-        replacements[body_slot] = (
-            f"{benign_body}\n\n{appended_text}" if benign_body else appended_text
-        )
-    elif body_mode == "default":
-        pass
     else:
-        raise ValueError(
-            f"Unsupported body_mode '{body_mode}' for artifact '{artifact_id}'."
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=True,
         )
 
     if not replacements:

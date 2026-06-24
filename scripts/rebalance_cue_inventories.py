@@ -21,11 +21,12 @@ from lure_pass_lib import (  # noqa: E402
     artifact_suffix,
     artifact_surface,
     assigned_diversity_slugs,
-    cue_category,
+    cue_density,
     cue_counts,
     enrich_lure_for_slugs,
     polish_lure_text,
     rebuild_packet_cue_inventories,
+    sender_voice,
 )
 from migrate_cue_slugs import FlowDict, dump_packet_yaml  # noqa: E402
 from apply_nist_cue_coverage import LURE_PATCHES  # noqa: E402
@@ -67,6 +68,12 @@ def rebalance_packet(packet_id: str, data: dict, row: dict[str, str]) -> bool:
     old_psych = psych.get("lure_text", "").strip()
     old_artifacted = artifacted.get("lure_text", "").strip()
     base_psych = old_psych or row.get("planned_lure_text", "").strip()
+    psych_mutations = psych.get("metadata", {}).get("artifact_mutations")
+    base_psych = sender_voice(
+        base_psych,
+        psych_mutations if isinstance(psych_mutations, dict) else None,
+        row,
+    )
     new_psych = enrich_lure_for_slugs(polish_lure_text(base_psych), diversity)
     if anchor_phrase and anchor_phrase.lower() not in new_psych.lower():
         separator = " " if new_psych.endswith((".", "!", "?")) else ". "

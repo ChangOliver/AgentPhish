@@ -131,7 +131,7 @@ def remap_mechanism_family(mechanisms: list[str]) -> list[str]:
     return remapped
 
 
-def derive_cue_category(cue_counts: dict[str, int]) -> str:
+def derive_cue_density(cue_counts: dict[str, int]) -> str:
     """NIST Table 3: sum NIST categories only (exclude agent_processing)."""
     total = sum(cue_counts.get(key, 0) for key in NIST_CUE_TYPE_KEYS)
     if total == 0:

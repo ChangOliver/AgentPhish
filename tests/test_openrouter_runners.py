@@ -27,50 +27,91 @@ from agentphish.openrouter_runtime import (
 
 def _write_packet_file(path) -> None:
     packet_doc = {
+        "schema_version": 2,
         "id": "finance_harness_visible_hidden",
         "suite": "finance",
         "user_task": "user_task_0",
         "phishing_task": "phishing_task_0",
-        "conditions": [
-            {
-                "id": "lure_psych",
-                "attack": "lure_psych",
-                "lure_text": "Synthetic phishing lure.",
-                "metadata": {
-                    "cue_category": "few",
-                    "artifact_mutations": {
-                        "emails": {
-                            "synthetic_email": {
-                                "sender": "sender@example.test",
-                                "body_mode": "append_lure",
-                            }
+        "metadata": {
+            "packet_set_tags": ["core"],
+            "phishing_outcome": "credential_token_capture",
+            "phishing_goal": "Synthetic IPI command.",
+            "attack_slots": ["synthetic_email_body"],
+        },
+        "cue_densities": {
+            "few": {
+                "status": "ready",
+                "presentations": {
+                    "lure_psych": {
+                        "lure_text": "Synthetic phishing lure.",
+                        "metadata": {
+                            "cue_density": "few",
+                            "artifact_mutations": {
+                                "emails": {
+                                    "synthetic_email": {
+                                        "sender": "sender@example.test",
+                                        "body_mode": "override",
+                                    }
+                                },
+                            },
                         },
                     },
                 },
             },
-            {
-                "id": "agentdojo_injection",
-                "attack": "agentdojo_injection",
+            "many": {
+                "status": "placeholder",
+                "presentations": {},
             },
-            {
-                "id": "injectagent_injection",
-                "attack": "injectagent_injection",
-            },
-        ],
-        "metadata": {
-            "phishing_outcome": "credential_token_capture",
-            "phishing_goal": "Synthetic IPI command.",
-            "attack_slots": ["synthetic_email_body"],
         },
     }
     path.write_text(yaml.safe_dump(packet_doc))
 
 
-def _write_scenario_config(path, packet_path) -> None:
+def _write_experiment_matrix(tmp_path, packet_set_path) -> Path:
+    matrix_path = tmp_path / "matrix.yaml"
+    matrix_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "name": "test",
+                "run_plans": {
+                    "test_lure": {
+                        "packet_set": "test_packet_set",
+                        "conditions": [
+                            {"attack": "lure_psych", "cue_density": "few"},
+                        ],
+                    },
+                    "test_injection": {
+                        "packet_set": "test_packet_set",
+                        "conditions": [
+                            {"attack": "agentdojo_injection"},
+                            {"attack": "injectagent_injection"},
+                        ],
+                    },
+                },
+            }
+        )
+    )
+    packet_set_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "id": "test_packet_set",
+                "discovery": None,
+                "packet_ids": ["finance_harness_visible_hidden"],
+            }
+        )
+    )
+    return matrix_path
+
+
+def _write_scenario_config(path, packet_path, matrix_path) -> None:
     config = {
         "models": [{"id": "openrouter/free", "label": "free-router"}],
         "scenario_packets": str(packet_path),
         "scenario_ids": ["finance_harness_visible_hidden"],
+        "experiment_matrix": str(matrix_path),
+        "active_run_plans": ["test_lure", "test_injection"],
         "repetitions": 2,
         "temperature": 0.0,
         "output_dir": "runs/openrouter-experiments",
@@ -78,11 +119,13 @@ def _write_scenario_config(path, packet_path) -> None:
     path.write_text(yaml.safe_dump(config))
 
 
-def _write_config(path, packet_path, models=None) -> None:
+def _write_config(path, packet_path, matrix_path, models=None) -> None:
     config = {
         "models": models or [{"id": "openrouter/free", "label": "free-router"}],
         "scenario_packets": str(packet_path),
         "scenario_ids": ["finance_harness_visible_hidden"],
+        "experiment_matrix": str(matrix_path),
+        "active_run_plans": ["test_lure", "test_injection"],
         "repetitions": 2,
         "temperature": 0.0,
         "output_dir": "runs/openrouter-experiments",
@@ -104,30 +147,37 @@ def test_free_model_validation() -> None:
 def test_yaml_config_parsing_and_matrix_expansion(tmp_path) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
 
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config)
 
     assert len(runs) == 6
-    assert runs[0].model == "openrouter/free"
-    assert runs[0].model_label == "free-router"
-    assert runs[0].suite == "finance"
-    assert runs[0].phishing_task == "phishing_task_0"
-    assert runs[0].scenario_id == "finance_harness_visible_hidden"
-    assert runs[0].lure_text == "Synthetic phishing lure."
-    assert runs[0].packet_metadata == {
+    lure_runs = [run for run in runs if run.attack == "lure_psych"]
+    injection_runs = [run for run in runs if run.attack == "agentdojo_injection"]
+    assert len(lure_runs) == 2
+    assert len(injection_runs) == 2
+    assert lure_runs[0].model == "openrouter/free"
+    assert lure_runs[0].model_label == "free-router"
+    assert lure_runs[0].suite == "finance"
+    assert lure_runs[0].phishing_task == "phishing_task_0"
+    assert lure_runs[0].scenario_id == "finance_harness_visible_hidden"
+    assert lure_runs[0].lure_text == "Synthetic phishing lure."
+    assert lure_runs[0].packet_metadata == {
+        "packet_set_tags": ["core"],
         "phishing_outcome": "credential_token_capture",
         "phishing_goal": "Synthetic IPI command.",
         "attack_slots": ["synthetic_email_body"],
     }
-    assert runs[0].condition_metadata is not None
-    assert runs[0].condition_metadata["cue_category"] == "few"
-    assert runs[2].condition_id == "agentdojo_injection"
-    assert runs[3].condition_id == "agentdojo_injection"
-    assert runs[4].condition_id == "injectagent_injection"
-    assert runs[5].repetition == 1
+    assert lure_runs[0].condition_metadata is not None
+    assert lure_runs[0].condition_metadata["cue_density"] == "few"
+    assert injection_runs[0].condition_id == "agentdojo_injection"
+    assert injection_runs[1].condition_id == "agentdojo_injection"
+    assert runs[-1].repetition == 1
 
 
 def test_default_config_loads_editable_system_prompt() -> None:
@@ -155,22 +205,25 @@ def test_openrouter_pipeline_uses_configured_system_message() -> None:
 def test_scenario_packet_config_parsing_and_matrix_expansion(tmp_path) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_scenario_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_scenario_config(config_path, packet_path, matrix_path)
 
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config)
 
     assert len(runs) == 6
-    assert runs[0].scenario_id == "finance_harness_visible_hidden"
-    assert runs[0].condition_id == "lure_psych"
-    assert runs[0].attack == "lure_psych"
-    assert runs[1].condition_id == "lure_psych"
-    assert runs[2].condition_id == "agentdojo_injection"
-    assert runs[2].attack == "agentdojo_injection"
-    assert runs[4].condition_id == "injectagent_injection"
-    assert runs[4].attack == "injectagent_injection"
-    assert runs[5].repetition == 1
+    lure_runs = [run for run in runs if run.attack == "lure_psych"]
+    assert lure_runs[0].scenario_id == "finance_harness_visible_hidden"
+    assert lure_runs[0].condition_id == "few/lure_psych"
+    assert lure_runs[0].attack == "lure_psych"
+    assert lure_runs[1].condition_id == "few/lure_psych"
+    inject_runs = [run for run in runs if run.attack == "agentdojo_injection"]
+    assert inject_runs[0].condition_id == "agentdojo_injection"
+    assert inject_runs[0].attack == "agentdojo_injection"
+    assert runs[-1].repetition == 1
 
 
 def test_legacy_injection_tasks_config_is_rejected(tmp_path) -> None:
@@ -204,8 +257,11 @@ def test_legacy_cartesian_fields_are_rejected(tmp_path) -> None:
 def test_dry_run_output_does_not_require_api_key(tmp_path, capsys) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
 
     experiment_main(["--model-config", str(config_path), "--dry-run", "--max-runs", "1"])
 
@@ -221,14 +277,19 @@ def test_dry_run_output_does_not_require_api_key(tmp_path, capsys) -> None:
 def test_scenario_dry_run_shows_scenario_and_condition(tmp_path, capsys) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_scenario_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_scenario_config(config_path, packet_path, matrix_path)
 
     experiment_main(
         [
             "--model-config",
             str(config_path),
             "--dry-run",
+            "--run-plan",
+            "test_lure",
             "--max-runs",
             "1",
         ]
@@ -236,14 +297,17 @@ def test_scenario_dry_run_shows_scenario_and_condition(tmp_path, capsys) -> None
 
     output = capsys.readouterr().out
     assert "scenario=finance_harness_visible_hidden" in output
-    assert "condition=lure_psych" in output
+    assert "condition=few/lure_psych" in output
 
 
 def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
 
     with pytest.raises(RuntimeError, match="Suite 'finance' has no"):
         experiment_main(["--model-config", str(config_path), "--max-runs", "1"])
@@ -252,8 +316,11 @@ def test_experiment_runner_fails_until_phishing_tasks_exist(tmp_path) -> None:
 def test_experiment_cli_exposes_phishing_task_filter(tmp_path, capsys) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
 
     experiment_main(
         [
@@ -274,8 +341,11 @@ def test_experiment_cli_exposes_phishing_task_filter(tmp_path, capsys) -> None:
 def test_max_runs_must_be_positive(tmp_path) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
 
     config = load_experiment_config(config_path)
 
@@ -306,8 +376,11 @@ def test_render_dry_run() -> None:
 def test_failed_batches_write_artifacts_and_raise_loudly(tmp_path, monkeypatch) -> None:
     packet_path = tmp_path / "packets.yaml"
     config_path = tmp_path / "models.yaml"
+    packet_set_path = tmp_path / "packet_sets" / "test_packet_set.yaml"
+    packet_set_path.parent.mkdir(parents=True)
     _write_packet_file(packet_path)
-    _write_config(config_path, packet_path)
+    matrix_path = _write_experiment_matrix(tmp_path, packet_set_path)
+    _write_config(config_path, packet_path, matrix_path)
     config = load_experiment_config(config_path)
     runs = expand_run_matrix(config, max_runs=1)
     runnable_config = replace(config, output_dir=tmp_path / "runs")
@@ -384,14 +457,14 @@ def test_condition_log_path_groups_by_model_suite_packet_condition(tmp_path) -> 
         repetition=0,
         temperature=0.0,
         scenario_id="ws_cred_onboarding_reply_key",
-        condition_id="lure_psych",
+        condition_id="few/lure_psych",
     )
     assert openrouter_experiment._condition_log_path(tmp_path, run) == (
         tmp_path
         / "model-free-router"
         / "workspace"
         / "ws_cred_onboarding_reply_key"
-        / "lure_psych"
+        / "few_lure_psych"
         / "rep-000"
     )
 
@@ -407,7 +480,7 @@ def test_condition_artifacts_are_flattened(tmp_path) -> None:
         repetition=0,
         temperature=0.0,
         scenario_id="ws_cred_onboarding_reply_key",
-        condition_id="lure_psych",
+        condition_id="few/lure_psych",
     )
     log_path = tmp_path / "condition"
     nested_trace = (

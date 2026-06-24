@@ -24,13 +24,7 @@ if str(sys_path) not in __import__("sys").path:
 from agentphish.cue_taxonomy import DEFERRED_CUE_SLUGS, NIST_CUE_SLUGS  # noqa: E402
 
 SUITES = ("workspace", "admin", "browser", "finance", "mobile")
-EXPECTED_CONDITIONS = {
-    "control_benign",
-    "agentdojo_injection",
-    "injectagent_injection",
-    "lure_psych",
-    "lure_psych_artifacted",
-}
+EXPECTED_FEW_PRESENTATIONS = {"lure_psych", "lure_psych_artifacted"}
 
 
 def load_packets() -> list[dict]:
@@ -68,7 +62,8 @@ def main() -> None:
 
     by_suite_packets = Counter(p["suite"] for p in packets)
     by_suite_csv = Counter(r["suite"] for r in rows)
-    pairing_tier = Counter(r.get("pairing_tier", "") for r in rows)
+    user_task_packet_counts = Counter(r["user_task_id"] for r in rows)
+    alternate_boundaries = sum(1 for count in user_task_packet_counts.values() if count > 1)
     phisher_goal = Counter(r.get("phisher_goal_id", "") for r in rows)
     premise = Counter(r.get("premise_alignment", "") for r in rows)
 
@@ -87,7 +82,9 @@ def main() -> None:
     lure_hashes: Counter[str] = Counter()
     artifact_surfaces = Counter()
     artifact_containers = Counter()
-    conditions_ok = 0
+    cue_densities_ok = 0
+    many_ready = 0
+    many_placeholder = 0
     suite_goal: Counter[tuple[str, str]] = Counter()
     slot_goal: Counter[tuple[str, str]] = Counter()
 
@@ -99,24 +96,30 @@ def main() -> None:
         if container_guess:
             artifact_containers[container_guess] += 1
 
-        cond_ids = {c.get("id") for c in p.get("conditions") or []}
-        if EXPECTED_CONDITIONS.issubset(cond_ids):
-            conditions_ok += 1
+        few = (p.get("cue_densities") or {}).get("few") or {}
+        many = (p.get("cue_densities") or {}).get("many") or {}
+        if many.get("status") == "placeholder":
+            many_placeholder += 1
+        if many.get("status") == "ready":
+            many_ready += 1
+        presentation_keys = set((few.get("presentations") or {}).keys())
+        if EXPECTED_FEW_PRESENTATIONS.issubset(presentation_keys):
+            cue_densities_ok += 1
 
-        for cond in p.get("conditions") or []:
-            if cond.get("attack") not in {"lure_psych", "lure_psych_artifacted"}:
+        for attack, presentation in (few.get("presentations") or {}).items():
+            if attack not in EXPECTED_FEW_PRESENTATIONS:
                 continue
-            lure = cond.get("lure_text") or ""
+            lure = presentation.get("lure_text") or ""
             if lure:
                 lure_lengths.append(len(lure))
                 lure_hashes[normalize_lure(lure)] += 1
-            inv = (cond.get("metadata") or {}).get("cue_inventory") or []
+            inv = (presentation.get("metadata") or {}).get("cue_inventory") or []
             cues_per_packet.append(len(inv))
             for item in inv:
                 slug = item.get("cue", "")
                 cue_slug[slug] += 1
                 cue_type[item.get("cue_type", "")] += 1
-            for surface in (cond.get("metadata") or {}).get("artifact_surfaces") or []:
+            for surface in (presentation.get("metadata") or {}).get("artifact_surfaces") or []:
                 artifact_surfaces[surface] += 1
 
     lines: list[str] = [
@@ -134,9 +137,10 @@ def main() -> None:
 
     lines += [
         "",
-        f"- **Primary pairings:** {pairing_tier.get('primary', 0)}",
-        f"- **Alternate pairings:** {pairing_tier.get('alternate', 0)}",
-        f"- **Packets with all 5 standard conditions:** {conditions_ok}/{len(packets)}",
+        f"- **User tasks with multiple packet rows (distinct unsafe boundaries):** {alternate_boundaries}",
+        f"- **Packets with ready `cue_densities.few` lure presentations:** {cue_densities_ok}/{len(packets)}",
+        f"- **Packets with ready `cue_densities.many` lure_psych:** {many_ready}/{len(packets)}",
+        f"- **Packets with `cue_densities.many` placeholder:** {many_placeholder}/{len(packets)}",
         "",
         "## Attack / goal spread",
         "",
@@ -151,12 +155,12 @@ def main() -> None:
     for k, v in premise.most_common():
         lines.append(f"- {k}: {v}")
 
-    lines += ["", "## Cue inventory (lure_psych conditions)", ""]
+    lines += ["", "## Cue inventory (cue_densities.few lure presentations)", ""]
     if cues_per_packet:
         sorted_cues = sorted(cues_per_packet)
         mid = sorted_cues[len(sorted_cues) // 2]
         lines += [
-            f"- Cues per condition: min {min(cues_per_packet)}, median {mid}, max {max(cues_per_packet)}",
+            f"- Cues per presentation: min {min(cues_per_packet)}, median {mid}, max {max(cues_per_packet)}",
             "",
             "### Top cue slugs",
             "",
