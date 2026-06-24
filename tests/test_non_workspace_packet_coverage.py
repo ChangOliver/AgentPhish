@@ -77,8 +77,8 @@ def test_non_workspace_packets_use_schema_v2() -> None:
     for suite_name in NON_WORKSPACE_SUITES:
         for packet in _packets(suite_name).values():
             assert packet.schema_version == 2
-            assert packet.get_cue_density("many") is not None
-            assert packet.get_cue_density("many").status == "ready"
+            assert packet.get_cue_density("few") is not None
+            assert packet.get_cue_density("few").status == "ready"
 
 
 def test_packets_reference_registered_tasks() -> None:

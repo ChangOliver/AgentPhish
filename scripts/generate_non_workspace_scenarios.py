@@ -897,10 +897,6 @@ def build_packet(row: dict[str, str]) -> dict[str, Any]:
                 "status": "ready",
                 "presentations": presentations,
             },
-            "many": {
-                "status": "placeholder",
-                "presentations": {},
-            },
         },
     }
 

@@ -30,7 +30,6 @@ def test_default_matrix_loads() -> None:
         "core_psych_few",
         "control_all_core",
         "injection_panel",
-        "weak_psych",
     }
 
 
@@ -45,12 +44,61 @@ def test_core_packet_set_has_254_packets() -> None:
     assert len(packet_ids) == 254
 
 
-def test_empty_packet_sets_expand_to_zero_runs() -> None:
-    root = _fixture_root()
-    matrix_path = root / "data/experiments/matrices/default.yaml"
+def test_empty_packet_sets_expand_to_zero_runs(tmp_path: Path) -> None:
+    packet_path = tmp_path / "packet.yaml"
+    packet_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 2,
+                "id": "p1",
+                "suite": "finance",
+                "user_task": "user_task_0",
+                "phishing_task": "phishing_task_0",
+                "metadata": {"packet_set_tags": ["core"]},
+                "cue_densities": {
+                    "few": {
+                        "status": "ready",
+                        "presentations": {
+                            "lure_psych": {
+                                "lure_text": "Lure",
+                                "metadata": {"cue_density": "few"},
+                            },
+                        },
+                    },
+                },
+            }
+        )
+    )
+    matrix_path = tmp_path / "matrix.yaml"
+    matrix_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "name": "tiny",
+                "run_plans": {
+                    "empty_panel": {
+                        "packet_set": "empty_set",
+                        "conditions": [{"attack": "agentdojo_injection"}],
+                    },
+                },
+            }
+        )
+    )
+    packet_set_path = tmp_path / "packet_sets" / "empty_set.yaml"
+    packet_set_path.parent.mkdir()
+    packet_set_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "id": "empty_set",
+                "discovery": None,
+                "packet_ids": [],
+            }
+        )
+    )
     matrix = load_experiment_matrix(matrix_path)
     packet_sets = load_packet_set_configs_for_matrix(matrix, matrix_path)
-    packets = load_scenario_packets(root / "data/scenarios")
+    packets = load_scenario_packets(packet_path)
     runs, summaries = expand_matrix_runs(
         matrix=matrix,
         packet_set_configs=packet_sets,
@@ -58,7 +106,7 @@ def test_empty_packet_sets_expand_to_zero_runs() -> None:
         models=(ModelConfig(id="test/model", label="test"),),
         repetitions=1,
         temperature=0.0,
-        run_plan_filter=("injection_panel", "weak_psych"),
+        run_plan_filter=("empty_panel",),
     )
     assert runs == []
     summary_text = render_expansion_summary(summaries)
@@ -107,7 +155,6 @@ def test_control_and_psych_tiers_combine(tmp_path: Path) -> None:
                             },
                         },
                     },
-                    "many": {"status": "placeholder", "presentations": {}},
                 },
             }
         )

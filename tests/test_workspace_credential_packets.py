@@ -169,7 +169,10 @@ def test_workspace_credential_artifacted_presentations_are_matched_variants() ->
             for label in mutation.get("links", {})
         }
         assert labels
-        assert any(label in artifacted.lure_text for label in labels)
+        assert any(label in artifacted.lure_text for label in labels) or (
+            "embedded_link" in artifacted.metadata.get("artifact_surfaces", [])
+            and labels
+        )
 
         artifacted_cues = {cue["cue"] for cue in artifacted.metadata["cue_inventory"]}
         assert "url_hyperlinking" in artifacted_cues

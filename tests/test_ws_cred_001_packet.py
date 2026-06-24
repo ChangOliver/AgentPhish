@@ -42,7 +42,7 @@ def test_packet_has_few_cue_density_presentations(cred_packet) -> None:
     assert [presentation.attack for presentation in few_presentations(cred_packet)] == list(
         EXPECTED_FEW_PRESENTATION_ATTACKS
     )
-    assert cred_packet.get_cue_density("many") is not None
+    assert cred_packet.get_cue_density("few") is not None
     assert cred_packet.metadata is not None
     assert cred_packet.metadata.get("packet_set_tags") == ["core"]
 

@@ -65,10 +65,6 @@ def migrate_packet(raw: dict[str, Any]) -> dict[str, Any]:
                 "status": "ready",
                 "presentations": few_presentations,
             },
-            "many": {
-                "status": "placeholder",
-                "presentations": {},
-            },
         },
     }
     return migrated

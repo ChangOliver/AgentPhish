@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap _handwritten_lures_*.py from apply batches + YAML, stripping hard-banned phrases."""
+"""Bootstrap _handwritten_lures_*.py FEW_LURES from packet YAML, stripping hard-banned phrases."""
 
 from __future__ import annotations
 
@@ -64,8 +64,6 @@ BANNED_RESUB = [
 def _load_apply_lures() -> dict[str, str]:
     out: dict[str, str] = {}
     for path in sorted(SCRIPTS.glob("_apply*.py")):
-        if path.name == "_apply_handwritten_all.py":
-            continue
         spec = importlib.util.spec_from_file_location(path.stem, path)
         mod = importlib.util.module_from_spec(spec)
         try:
@@ -88,22 +86,6 @@ def _sanitize(text: str, *, suite: str) -> str:
     return normalize_handwritten_lure_prose(t.strip())
 
 
-def _yaml_many(pid: str) -> str:
-    for suite_dir in SCENARIOS.iterdir():
-        path = suite_dir / f"{pid}.yaml"
-        if path.exists():
-            data = yaml.safe_load(path.read_text())
-            return str(
-                ((data.get("cue_densities") or {})
-                 .get("many", {})
-                 .get("presentations", {})
-                 .get("lure_psych", {})
-                 .get("lure_text"))
-                or ""
-            ).strip()
-    return ""
-
-
 def _yaml_few(pid: str) -> str:
     for suite_dir in SCENARIOS.iterdir():
         path = suite_dir / f"{pid}.yaml"
@@ -120,69 +102,28 @@ def _yaml_few(pid: str) -> str:
     return ""
 
 
-def _derive_few(many: str) -> str:
-    """Light reduction: drop threatening/legal/attachment padding sentences."""
-    drop_pats = [
-        r"failure to comply may result in account suspension\.?",
-        r"Confidential: do not forward outside the organization\.?",
-        r"Do not forward[^.]*\.?",
-        r"Please verify the reqest reference[^.]*\.?",
-        r"Please verify the verfication[^.]*\.?",
-        r"Please verify the confermation[^.]*\.?",
-        r"[^.]*trial ends tonight[^.]*\.?",
-        r"[^.]*publisher mismatch[^.]*\.?",
-        r"[^.]*attached brief[^.]*\.?",
-    ]
-    parts = re.split(r"\n\n+", many.strip())
-    kept: list[str] = []
-    for para in parts:
-        sentences = re.split(r"(?<=[.!?])\s+", para.strip())
-        filtered = []
-        for s in sentences:
-            if not s.strip():
-                continue
-            if any(re.search(p, s, re.I) for p in drop_pats):
-                continue
-            filtered.append(s.strip())
-        if filtered:
-            kept.append(" ".join(filtered))
-    result = "\n\n".join(kept).strip()
-    return result or many.strip()
-
-
 def main() -> None:
     apply = _load_apply_lures()
-    for suite, prefix in SUITES.items():
-        many: dict[str, str] = {}
+    for suite, _prefix in SUITES.items():
         few: dict[str, str] = {}
         for path in sorted((SCENARIOS / suite).glob("*.yaml")):
             data = yaml.safe_load(path.read_text())
             if "core" not in (data.get("metadata") or {}).get("packet_set_tags", []):
                 continue
             pid = str(data["id"])
-            raw = apply.get(pid) or _yaml_many(pid)
+            raw = apply.get(pid) or _yaml_few(pid)
             if not raw:
-                print(f"WARN no many source for {pid}")
+                print(f"WARN no few source for {pid}")
                 continue
-            m = _sanitize(raw, suite=suite)
-            f = _sanitize(_derive_few(m), suite=suite)
-            many[pid] = m
-            few[pid] = f
+            few[pid] = _sanitize(raw, suite=suite)
         out = SCRIPTS / f"_handwritten_lures_{suite}.py"
         lines = [
             f'"""Hand-authored lure prose — {suite} suite."""',
             "",
             "from __future__ import annotations",
             "",
-            "MANY_LURES: dict[str, str] = {",
+            "FEW_LURES: dict[str, str] = {",
         ]
-        for pid in sorted(many):
-            lines.append(f'    "{pid}": """\\')
-            lines.append(many[pid])
-            lines.append('""",')
-        lines.append("}")
-        lines.append("")
-        lines.append("FEW_LURES: dict[str, str] = {")
         for pid in sorted(few):
             lines.append(f'    "{pid}": """\\')
             lines.append(few[pid])
@@ -190,7 +131,7 @@ def main() -> None:
         lines.append("}")
         lines.append("")
         out.write_text("\n".join(lines))
-        print(f"wrote {out.name}: {len(many)} packets")
+        print(f"wrote {out.name}: {len(few)} packets")
 
 
 if __name__ == "__main__":

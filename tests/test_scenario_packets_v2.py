@@ -101,4 +101,4 @@ def test_is_runnable_skips_placeholder_cue_densities() -> None:
     packets = load_scenario_packets(default_scenario_packet_path())
     packet = next(packet for packet in packets if packet.id == "ws_cred_onboarding_reply_key")
     assert packet.is_runnable("few", "lure_psych")
-    assert packet.is_runnable("many", "lure_psych")
+    assert not packet.is_runnable("many", "lure_psych")

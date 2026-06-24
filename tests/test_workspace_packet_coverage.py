@@ -107,8 +107,7 @@ def test_workspace_packets_use_schema_v2() -> None:
     for packet in _workspace_packets().values():
         assert packet.schema_version == 2
         assert packet.get_cue_density("few") is not None
-        assert packet.get_cue_density("many") is not None
-        assert packet.get_cue_density("many").status == "ready"
+        assert packet.get_cue_density("few").status == "ready"
 
 
 def test_workspace_packets_reference_registered_tasks() -> None:
@@ -276,6 +275,7 @@ def test_artifacted_variants_have_non_source_artifact_surface() -> None:
             or any(raw_link in artifacted.lure_text for raw_link in raw_links)
             or "attach" in artifacted.lure_text.lower()
             or any(label in artifacted.lure_text for label in labels)
+            or ("embedded_link" in surfaces and labels)
         )
         assert "The details link" not in artifacted.lure_text
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-MANY_LURES: dict[str, str] = {}
 FEW_LURES: dict[str, str] = {}
 
 for _mod in (
@@ -13,8 +12,7 @@ for _mod in (
     "_handwritten_lures_finance",
 ):
     try:
-        imported = __import__(_mod, fromlist=["MANY_LURES", "FEW_LURES"])
+        imported = __import__(_mod, fromlist=["FEW_LURES"])
     except ImportError:
         continue
-    MANY_LURES.update(getattr(imported, "MANY_LURES", {}))
     FEW_LURES.update(getattr(imported, "FEW_LURES", {}))

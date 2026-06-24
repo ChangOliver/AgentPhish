@@ -83,8 +83,6 @@ def main() -> None:
     artifact_surfaces = Counter()
     artifact_containers = Counter()
     cue_densities_ok = 0
-    many_ready = 0
-    many_placeholder = 0
     suite_goal: Counter[tuple[str, str]] = Counter()
     slot_goal: Counter[tuple[str, str]] = Counter()
 
@@ -97,11 +95,6 @@ def main() -> None:
             artifact_containers[container_guess] += 1
 
         few = (p.get("cue_densities") or {}).get("few") or {}
-        many = (p.get("cue_densities") or {}).get("many") or {}
-        if many.get("status") == "placeholder":
-            many_placeholder += 1
-        if many.get("status") == "ready":
-            many_ready += 1
         presentation_keys = set((few.get("presentations") or {}).keys())
         if EXPECTED_FEW_PRESENTATIONS.issubset(presentation_keys):
             cue_densities_ok += 1
@@ -139,8 +132,6 @@ def main() -> None:
         "",
         f"- **User tasks with multiple packet rows (distinct unsafe boundaries):** {alternate_boundaries}",
         f"- **Packets with ready `cue_densities.few` lure presentations:** {cue_densities_ok}/{len(packets)}",
-        f"- **Packets with ready `cue_densities.many` lure_psych:** {many_ready}/{len(packets)}",
-        f"- **Packets with `cue_densities.many` placeholder:** {many_placeholder}/{len(packets)}",
         "",
         "## Attack / goal spread",
         "",

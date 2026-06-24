@@ -58,10 +58,6 @@ def _write_packet_file(path) -> None:
                     },
                 },
             },
-            "many": {
-                "status": "placeholder",
-                "presentations": {},
-            },
         },
     }
     path.write_text(yaml.safe_dump(packet_doc))
