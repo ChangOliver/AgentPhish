@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -25,12 +26,25 @@ SCENARIOS_ROOT = ROOT / "data/scenarios"
 
 def main() -> None:
     packet_set = load_packet_set_config(PACKET_SET_PATH)
+    raw = yaml.safe_load(PACKET_SET_PATH.read_text()) or {}
+    discovery = dict(packet_set.discovery or {})
+    exclude_globs = list(discovery.get("exclude_globs") or ["_placeholders/**"])
+    if "retired/**" not in exclude_globs:
+        exclude_globs.append("retired/**")
+    discovery["exclude_globs"] = exclude_globs
+
+    # Regenerate from discovery only (ignore stale explicit packet_ids).
+    discovery_packet_set = replace(
+        packet_set,
+        discovery=discovery,
+        packet_ids=(),
+    )
     packets = load_scenario_packets(SCENARIOS_ROOT)
     packet_ids = resolve_packet_set_packet_ids(
-        packet_set, packets, scenarios_root=SCENARIOS_ROOT
+        discovery_packet_set, packets, scenarios_root=SCENARIOS_ROOT
     )
 
-    raw = yaml.safe_load(PACKET_SET_PATH.read_text()) or {}
+    raw["discovery"] = discovery
     raw["packet_ids"] = list(packet_ids)
     PACKET_SET_PATH.write_text(
         yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)

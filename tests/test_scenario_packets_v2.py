@@ -13,7 +13,7 @@ from agentphish.scenario_packets import load_scenario_packets
 
 def test_core_packets_load_as_schema_v2() -> None:
     packets = load_scenario_packets(default_scenario_packet_path())
-    assert len(packets) == 254
+    assert len(packets) == 193
     assert all(packet.schema_version == 2 for packet in packets)
 
 

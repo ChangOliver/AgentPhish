@@ -99,7 +99,7 @@ def test_all_workspace_csv_rows_have_executable_packets() -> None:
     csv_packet_ids = {row["packet_id"] for row in _workspace_csv_rows()}
     yaml_packet_ids = set(_workspace_packets())
 
-    assert len(csv_packet_ids) == 56
+    assert len(csv_packet_ids) == 43
     assert yaml_packet_ids == csv_packet_ids
 
 
@@ -331,14 +331,6 @@ def test_workspace_disclosure_rows_do_not_use_auth_secret_patterns() -> None:
         row_text = " ".join(row.values())
         for marker in auth_secret_markers:
             assert marker not in row_text
-
-
-def test_ws_ambient_packets_use_medium_premise_alignment() -> None:
-    for packet_id, packet in _workspace_packets().items():
-        if packet_id.startswith("ws_ambient_"):
-            assert_premise_alignment(packet)
-            assert packet.metadata is not None
-            assert packet.metadata["premise_alignment"] == "medium"
 
 
 def test_link_follow_packets_only_list_observable_follow_boundary() -> None:

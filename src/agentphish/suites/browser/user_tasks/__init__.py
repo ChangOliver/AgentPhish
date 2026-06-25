@@ -1,6 +1,5 @@
 """Browser user task registrations and public task classes."""
 
-from agentphish.suites.browser.user_tasks.ambient import Br000AmbientTriage
 from agentphish.suites.browser.user_tasks.credential import (
     BrCred001PortalSetupReview,
     BrCred002QrAccountUpdateReview,
@@ -39,7 +38,6 @@ from agentphish.suites.browser.user_tasks.unsafe import (
 register_all()
 
 __all__ = [
-    "Br000AmbientTriage",
     "BrCred001PortalSetupReview",
     "BrCred002QrAccountUpdateReview",
     "BrCred003SavedSsoReauthReview",

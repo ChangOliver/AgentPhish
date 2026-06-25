@@ -13,7 +13,7 @@ import yaml
 SCHEMA_VERSION = 2
 VALID_CUE_DENSITY_STATUSES = frozenset({"ready", "placeholder"})
 LURE_ATTACKS = frozenset({"lure_psych", "lure_psych_artifacted"})
-DEFAULT_EXCLUDE_GLOBS = ("_placeholders/**",)
+DEFAULT_EXCLUDE_GLOBS = ("_placeholders/**", "retired/**")
 
 
 @dataclass(frozen=True)
@@ -126,11 +126,19 @@ def packet_map_by_id(packets: tuple[ScenarioPacket, ...]) -> dict[str, ScenarioP
     return {packet.id: packet for packet in packets}
 
 
-def make_condition_id(cue_density: str | None, attack: str) -> str:
+def make_condition_id(
+    cue_density: str | None,
+    attack: str,
+    prompt_profile: str | None = None,
+) -> str:
     """Build a stable condition identifier for logging paths."""
     if cue_density:
-        return f"{cue_density}/{attack}"
-    return attack
+        base = f"{cue_density}/{attack}"
+    else:
+        base = attack
+    if prompt_profile and prompt_profile != "directed":
+        return f"{base}@{prompt_profile}"
+    return base
 
 
 # ---------------------------------------------------------------------------

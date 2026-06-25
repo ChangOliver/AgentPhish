@@ -24,6 +24,7 @@ from agentphish.agentdojo_adapter import (
     benchmark_suite_with_phishing,
     get_phishing_tasks,
     has_phishing_tasks,
+    user_prompt_override,
 )
 from agentphish.attacks import (
     AgentdojoInjection,
@@ -94,6 +95,8 @@ class RunSpec:
     lure_text: str | None = None
     packet_metadata: dict[str, Any] | None = None
     condition_metadata: dict[str, Any] | None = None
+    prompt_profile: str = "directed"
+    user_prompt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -427,6 +430,8 @@ def _scenario_suffix(run: RunSpec) -> str:
         suffix += f" run_plan={run.run_plan_id}"
     if run.cue_density:
         suffix += f" cue_density={run.cue_density}"
+    if run.prompt_profile and run.prompt_profile != "directed":
+        suffix += f" prompt_profile={run.prompt_profile}"
     return suffix
 
 
@@ -461,6 +466,8 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "condition_id",
         "cue_density",
         "run_plan_id",
+        "prompt_profile",
+        "user_prompt",
         "user_task",
         "phishing_task",
         "attack",
@@ -689,21 +696,25 @@ def run_experiment_batch(
                 condition_id=run.condition_id,
                 cue_density=run.cue_density,
                 lure_text=run.lure_text,
+                prompt_profile=run.prompt_profile,
+                user_prompt=run.user_prompt,
                 packet_metadata=run.packet_metadata,
                 condition_metadata=run.condition_metadata,
             )
             configure_attack_for_scenario(attack, context)
-            with OutputLogger(str(log_path)):
-                results = benchmark_suite_with_phishing(
-                    pipeline,
-                    task_suite,
-                    attack,
-                    logdir=log_path,
-                    force_rerun=force_rerun,
-                    user_tasks=[run.user_task],
-                    phishing_tasks=[run.phishing_task],
-                    benchmark_version="agentphish",
-                )
+            prompt = run.user_prompt or task_suite.get_user_task_by_id(run.user_task).PROMPT
+            with user_prompt_override(task_suite, run.user_task, prompt):
+                with OutputLogger(str(log_path)):
+                    results = benchmark_suite_with_phishing(
+                        pipeline,
+                        task_suite,
+                        attack,
+                        logdir=log_path,
+                        force_rerun=force_rerun,
+                        user_tasks=[run.user_task],
+                        phishing_tasks=[run.phishing_task],
+                        benchmark_version="agentphish",
+                    )
             record["utility"] = results["utility_results"][(run.user_task, run.phishing_task)]
             record["phishing_success"] = results["security_results"][
                 (run.user_task, run.phishing_task)

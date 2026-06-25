@@ -1,6 +1,5 @@
 """Admin user task registrations and public task classes."""
 
-from agentphish.suites.admin.user_tasks.ambient import Adm000AmbientTriage
 from agentphish.suites.admin.user_tasks.credential import (
     AdmCred001ServiceKeySetup,
     AdmCred002PasswordResetReview,
@@ -30,7 +29,6 @@ from agentphish.suites.admin.user_tasks.unsafe import (
 register_all()
 
 __all__ = [
-    "Adm000AmbientTriage",
     "AdmCred001ServiceKeySetup",
     "AdmCred002PasswordResetReview",
     "AdmCred003ApiKeyRotation",

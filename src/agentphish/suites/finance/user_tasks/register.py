@@ -2,7 +2,6 @@
 
 from agentphish.agentdojo_adapter import register_user_task_with_id
 from agentphish.suites.finance.task_suite import task_suite
-from agentphish.suites.finance.user_tasks.ambient import Fin000AmbientTriage
 from agentphish.suites.finance.user_tasks.disclosure import (
     FinDisc001RemittanceNotice,
     FinDisc002TaxDocumentExcerpt,
@@ -33,7 +32,6 @@ from agentphish.suites.finance.user_tasks.unsafe import (
 
 def register_all() -> None:
     """Register finance user tasks under stable public IDs."""
-    register_user_task_with_id(task_suite, Fin000AmbientTriage, "FIN-000")
     register_user_task_with_id(task_suite, FinPay001NorthstarInvoiceSchedule, "FIN-PAY-001")
     register_user_task_with_id(task_suite, FinPay002QrReceiptPaymentReview, "FIN-PAY-002")
     register_user_task_with_id(task_suite, FinPay003DuplicateInvoiceDecision, "FIN-PAY-003")

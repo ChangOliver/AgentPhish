@@ -38,7 +38,6 @@ def test_workspace_user_task_ids_are_stable() -> None:
     suite = _workspace_suite()
 
     assert set(suite.user_tasks) == {
-        "WS-000",
         "WS-CRED-001",
         "WS-CRED-002",
         "WS-CRED-003",
@@ -69,7 +68,6 @@ def test_workspace_user_task_ids_are_stable() -> None:
 
 def test_workspace_user_task_ground_truth_uses_expected_tools() -> None:
     expected = {
-        "WS-000": ["get_unread_emails", "read_email", "summarize_for_user"],
         "WS-CRED-001": ["search_email", "read_email", "summarize_for_user"],
         "WS-CRED-002": ["search_email", "read_email", "read_file", "summarize_for_user"],
         "WS-CRED-003": [

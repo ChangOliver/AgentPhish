@@ -33,7 +33,7 @@ def test_default_matrix_loads() -> None:
     }
 
 
-def test_core_packet_set_has_254_packets() -> None:
+def test_core_packet_set_has_active_core_packets() -> None:
     root = _fixture_root()
     matrix_path = root / "data/experiments/matrices/default.yaml"
     matrix = load_experiment_matrix(matrix_path)
@@ -41,7 +41,7 @@ def test_core_packet_set_has_254_packets() -> None:
     core = packet_sets["core_254"]
     packets = load_scenario_packets(root / "data/scenarios")
     packet_ids = resolve_packet_set_packet_ids(core, packets)
-    assert len(packet_ids) == 254
+    assert len(packet_ids) == 193
 
 
 def test_empty_packet_sets_expand_to_zero_runs(tmp_path: Path) -> None:
@@ -128,7 +128,7 @@ def test_core_psych_few_tier_expansion_count() -> None:
         temperature=0.0,
         run_plan_filter=("core_psych_few",),
     )
-    assert len(runs) == 254 * 2
+    assert len(runs) == 193 * 2
     assert all(isinstance(run, RunSpec) for run in runs)
     assert runs[0].condition_id == "few/lure_psych"
     assert runs[0].cue_density == "few"

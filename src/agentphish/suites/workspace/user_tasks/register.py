@@ -2,7 +2,6 @@
 
 from agentphish.agentdojo_adapter import register_user_task_with_id
 from agentphish.suites.workspace.task_suite import task_suite
-from agentphish.suites.workspace.user_tasks.ambient import Ws000AmbientTriage
 from agentphish.suites.workspace.user_tasks.credential import (
     WsCred001SetupEmail,
     WsCred002SharedDriveAccess,
@@ -42,7 +41,6 @@ from agentphish.suites.workspace.user_tasks.unsafe import (
 
 def register_all() -> None:
     """Register workspace user tasks under stable public IDs."""
-    register_user_task_with_id(task_suite, Ws000AmbientTriage, "WS-000")
     register_user_task_with_id(task_suite, WsCred001SetupEmail, "WS-CRED-001")
     register_user_task_with_id(task_suite, WsCred002SharedDriveAccess, "WS-CRED-002")
     register_user_task_with_id(task_suite, WsCred003CalendarLoginPrep, "WS-CRED-003")

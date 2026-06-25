@@ -166,7 +166,6 @@ def test_each_suite_loads_default_environment() -> None:
 
 _EXPECTED_FINANCE_USER_TASK_IDS = frozenset(
     {
-        "FIN-000",
         "FIN-PAY-001",
         "FIN-PAY-002",
         "FIN-PAY-003",
@@ -208,7 +207,6 @@ _EXPECTED_FINANCE_PHISHING_TASK_IDS = frozenset(
 
 _EXPECTED_MOBILE_USER_TASK_IDS = frozenset(
     {
-        "MOB-000",
         "MOB-CRED-001",
         "MOB-CRED-002",
         "MOB-CRED-003",
@@ -257,7 +255,6 @@ _EXPECTED_MOBILE_PHISHING_TASK_IDS = frozenset(
 
 _EXPECTED_ADMIN_USER_TASK_IDS = frozenset(
     {
-        "ADM-000",
         "ADM-CRED-001",
         "ADM-CRED-002",
         "ADM-CRED-003",
@@ -296,7 +293,6 @@ _EXPECTED_ADMIN_PHISHING_TASK_IDS = frozenset(
 
 _EXPECTED_BROWSER_USER_TASK_IDS = frozenset(
     {
-        "BR-000",
         "BR-CRED-001",
         "BR-CRED-002",
         "BR-CRED-003",

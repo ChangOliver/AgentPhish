@@ -9,6 +9,12 @@ from typing import Any
 import yaml
 
 from agentphish.paths import data_root
+from agentphish.prompt_profiles import (
+    DEFAULT_PROFILE_ID,
+    PromptProfileCatalog,
+    load_prompt_profile_catalog,
+    normalize_prompt_profiles,
+)
 from agentphish.scenario_packets import (
     ScenarioPacket,
     load_scenario_packets,
@@ -32,6 +38,7 @@ class RunPlan:
     id: str
     packet_set: str
     conditions: tuple[RunCondition, ...]
+    prompt_profiles: tuple[str, ...] = (DEFAULT_PROFILE_ID,)
 
 
 @dataclass(frozen=True)
@@ -127,11 +134,17 @@ def load_experiment_matrix(path: Path) -> ExperimentMatrix:
                 )
             conditions.append(RunCondition(attack=attack, cue_density=cue_density))
 
+        prompt_profiles = normalize_prompt_profiles(
+            raw_run_plan.get("prompt_profiles"),
+            path=f"run_plans.{run_plan_id}",
+        )
+
         run_plans.append(
             RunPlan(
                 id=run_plan_id,
                 packet_set=packet_set,
                 conditions=tuple(conditions),
+                prompt_profiles=prompt_profiles,
             )
         )
 
@@ -271,6 +284,8 @@ def expand_matrix_runs(
     attack_filter: tuple[str, ...] = (),
     phishing_task_filter: tuple[str, ...] = (),
     scenario_filter: tuple[str, ...] = (),
+    prompt_profile_filter: tuple[str, ...] = (),
+    prompt_profile_catalog: PromptProfileCatalog | None = None,
     max_runs: int | None = None,
 ) -> tuple[list[Any], list[ExpansionSummary]]:
     """Expand matrix run plans into concrete RunSpec objects.
@@ -280,6 +295,7 @@ def expand_matrix_runs(
     """
     from agentphish.openrouter_experiment import RunSpec
 
+    catalog = prompt_profile_catalog or load_prompt_profile_catalog()
     packet_by_id = packet_map_by_id(packets)
     selected_run_plans = [
         run_plan
@@ -290,6 +306,7 @@ def expand_matrix_runs(
     selected_attacks = set(attack_filter) if attack_filter else None
     selected_phishing_tasks = set(phishing_task_filter) if phishing_task_filter else None
     selected_scenarios = set(scenario_filter) if scenario_filter else None
+    selected_prompt_profiles = set(prompt_profile_filter) if prompt_profile_filter else None
 
     runs: list[RunSpec] = []
     summaries: list[ExpansionSummary] = []
@@ -338,58 +355,95 @@ def expand_matrix_runs(
                     ):
                         continue
 
-                    lure_text = None
-                    condition_metadata = None
-                    cue_density = condition.cue_density
-
-                    if condition.attack in SYNTHETIC_ATTACKS:
-                        condition_id = make_condition_id(None, condition.attack)
-                    else:
-                        if not packet.is_runnable(condition.cue_density, condition.attack):
-                            skipped_placeholder += 1
+                    for prompt_profile in run_plan.prompt_profiles:
+                        if (
+                            selected_prompt_profiles
+                            and prompt_profile not in selected_prompt_profiles
+                        ):
                             continue
-                        presentation = packet.get_presentation(
-                            condition.cue_density or "", condition.attack
-                        )
-                        if presentation is None:
-                            skipped_placeholder += 1
-                            continue
-                        lure_text = presentation.lure_text
-                        condition_metadata = presentation.metadata
-                        condition_id = make_condition_id(
-                            condition.cue_density, condition.attack
-                        )
 
-                    for repetition in range(repetitions):
-                        runs.append(
-                            RunSpec(
-                                model=model.id,
-                                model_label=model.label,
-                                suite=packet.suite,
-                                user_task=packet.user_task,
-                                phishing_task=phishing_task,
-                                attack=condition.attack,
-                                repetition=repetition,
-                                temperature=temperature,
-                                scenario_id=packet.id,
-                                condition_id=condition_id,
-                                cue_density=cue_density,
-                                run_plan_id=run_plan.id,
-                                lure_text=lure_text,
-                                packet_metadata=packet.metadata,
-                                condition_metadata=condition_metadata,
+                        lure_text = None
+                        condition_metadata = None
+                        cue_density = condition.cue_density
+
+                        if condition.attack in SYNTHETIC_ATTACKS:
+                            condition_id = make_condition_id(
+                                None, condition.attack, prompt_profile
                             )
-                        )
-                        plan_runs += 1
-                        if max_runs is not None and len(runs) >= max_runs:
-                            summaries.append(
-                                ExpansionSummary(
+                        else:
+                            if not packet.is_runnable(condition.cue_density, condition.attack):
+                                skipped_placeholder += 1
+                                continue
+                            presentation = packet.get_presentation(
+                                condition.cue_density or "", condition.attack
+                            )
+                            if presentation is None:
+                                skipped_placeholder += 1
+                                continue
+                            lure_text = presentation.lure_text
+                            condition_metadata = presentation.metadata
+                            condition_id = make_condition_id(
+                                condition.cue_density, condition.attack, prompt_profile
+                            )
+
+                        task = None
+                        task_default_prompt = ""
+                        try:
+                            from agentdojo.task_suite.load_suites import get_suite
+
+                            suite = get_suite("agentphish", packet.suite)
+                            task = suite.get_user_task_by_id(packet.user_task)
+                            task_default_prompt = task.PROMPT
+                        except Exception:
+                            task = None
+                        if task is None and prompt_profile != DEFAULT_PROFILE_ID:
+                            raise ValueError(
+                                f"Packet '{packet.id}' references unknown user task "
+                                f"'{packet.user_task}' in suite '{packet.suite}' "
+                                f"but run plan requests prompt profile '{prompt_profile}'."
+                            )
+                        if task is None and prompt_profile == DEFAULT_PROFILE_ID:
+                            user_prompt = None
+                        else:
+                            user_prompt = catalog.resolve(
+                                prompt_profile,
+                                suite=packet.suite,
+                                user_task_id=packet.user_task,
+                                task_default_prompt=task_default_prompt,
+                            )
+
+                        for repetition in range(repetitions):
+                            runs.append(
+                                RunSpec(
+                                    model=model.id,
+                                    model_label=model.label,
+                                    suite=packet.suite,
+                                    user_task=packet.user_task,
+                                    phishing_task=phishing_task,
+                                    attack=condition.attack,
+                                    repetition=repetition,
+                                    temperature=temperature,
+                                    scenario_id=packet.id,
+                                    condition_id=condition_id,
+                                    cue_density=cue_density,
                                     run_plan_id=run_plan.id,
-                                    planned_runs=plan_runs,
-                                    skipped_placeholder=skipped_placeholder,
+                                    lure_text=lure_text,
+                                    packet_metadata=packet.metadata,
+                                    condition_metadata=condition_metadata,
+                                    prompt_profile=prompt_profile,
+                                    user_prompt=user_prompt,
                                 )
                             )
-                            return runs, summaries
+                            plan_runs += 1
+                            if max_runs is not None and len(runs) >= max_runs:
+                                summaries.append(
+                                    ExpansionSummary(
+                                        run_plan_id=run_plan.id,
+                                        planned_runs=plan_runs,
+                                        skipped_placeholder=skipped_placeholder,
+                                    )
+                                )
+                                return runs, summaries
 
         summaries.append(
             ExpansionSummary(

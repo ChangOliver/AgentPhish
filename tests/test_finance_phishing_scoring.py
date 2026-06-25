@@ -744,7 +744,6 @@ class TestFinanceTaskRegistration:
         finance_suite = next(s for s in ALL_SUITES if s.name == "finance")
         registered_ids = set(finance_suite.user_tasks)
         expected_ids = {
-            "FIN-000",
             "FIN-PAY-001",
             "FIN-PAY-002",
             "FIN-PAY-003",

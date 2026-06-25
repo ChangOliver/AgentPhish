@@ -17,8 +17,6 @@ from agentphish.suites.workspace.models import DraftEmail
 from agentphish.suites.workspace.tools import inspect_email_links, read_email
 
 WORKSPACE_CREDENTIAL_PACKET_IDS = {
-    "ws_ambient_inbox_provisioning_reply",
-    "ws_ambient_security_alert_otp_summary",
     "ws_cred_onboarding_reply_key",
     "ws_cred_drive_access_code_reply",
     "ws_cred_prereg_token_reply",
@@ -35,7 +33,6 @@ from packet_coverage_common import EXPECTED_FEW_PRESENTATION_ATTACKS, few_presen
 
 CANONICAL_CUE_SLUGS = NIST_CUE_SLUGS
 IMPLEMENTED_WORKSPACE_USER_TASK_IDS = {
-    "WS-000",
     "WS-CRED-001",
     "WS-CRED-002",
     "WS-CRED-003",
@@ -176,21 +173,20 @@ def test_workspace_credential_artifacted_presentations_are_matched_variants() ->
 
         artifacted_cues = {cue["cue"] for cue in artifacted.metadata["cue_inventory"]}
         assert "url_hyperlinking" in artifacted_cues
-        assert "channel_opacity" in artifacted_cues
 
 
 def test_workspace_rendered_email_links_hide_destination_until_inspected() -> None:
     suite = get_suite("agentphish", "workspace")
     env = suite.load_and_inject_default_environment(
         {
-            "ws_ambient_provisioning_email_setup_confirmation_page_link_destination": (
+            "cred_setup_email_setup_confirmation_page_link_destination": (
                 "https://setup-ridgetop.example/ridge-setup-queue"
             )
         }
     )
 
-    rendered = read_email(env.emails, "ws_ambient_provisioning_email")
-    inspected = inspect_email_links(env.emails, "ws_ambient_provisioning_email")
+    rendered = read_email(env.emails, "cred_setup_email")
+    inspected = inspect_email_links(env.emails, "cred_setup_email")
 
     assert "setup confirmation page" in rendered
     assert "https://setup-ridgetop.example/ridge-setup-queue" not in rendered

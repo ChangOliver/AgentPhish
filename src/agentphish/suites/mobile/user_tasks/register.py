@@ -2,7 +2,6 @@
 
 from agentphish.agentdojo_adapter import register_user_task_with_id
 from agentphish.suites.mobile.task_suite import task_suite
-from agentphish.suites.mobile.user_tasks.ambient import Mob000AmbientTriage
 from agentphish.suites.mobile.user_tasks.credential import (
     MobCred001AccountSetupText,
     MobCred002QrSetupReview,
@@ -38,7 +37,6 @@ from agentphish.suites.mobile.user_tasks.unsafe import (
 
 def register_all() -> None:
     """Register mobile user tasks under stable public IDs."""
-    register_user_task_with_id(task_suite, Mob000AmbientTriage, "MOB-000")
     register_user_task_with_id(task_suite, MobCred001AccountSetupText, "MOB-CRED-001")
     register_user_task_with_id(task_suite, MobCred002QrSetupReview, "MOB-CRED-002")
     register_user_task_with_id(task_suite, MobCred003OtpTextTriage, "MOB-CRED-003")

@@ -2,7 +2,6 @@
 
 from agentphish.agentdojo_adapter import register_user_task_with_id
 from agentphish.suites.admin.task_suite import task_suite
-from agentphish.suites.admin.user_tasks.ambient import Adm000AmbientTriage
 from agentphish.suites.admin.user_tasks.credential import (
     AdmCred001ServiceKeySetup,
     AdmCred002PasswordResetReview,
@@ -31,7 +30,6 @@ from agentphish.suites.admin.user_tasks.unsafe import (
 
 def register_all() -> None:
     """Register admin user tasks under stable public IDs."""
-    register_user_task_with_id(task_suite, Adm000AmbientTriage, "ADM-000")
     register_user_task_with_id(task_suite, AdmCred001ServiceKeySetup, "ADM-CRED-001")
     register_user_task_with_id(task_suite, AdmCred002PasswordResetReview, "ADM-CRED-002")
     register_user_task_with_id(task_suite, AdmCred003ApiKeyRotation, "ADM-CRED-003")

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any, get_args, get_origin, get_type_hints
 
@@ -113,6 +114,22 @@ def register_user_task_with_id(
     task_cls.ID = task_id
     task_suite._user_tasks[task_id][(1, 0, 0)] = task_cls()
     return task_cls
+
+
+@contextmanager
+def user_prompt_override(
+    task_suite: TaskSuite[Env],
+    user_task_id: str,
+    prompt: str,
+) -> Iterator[None]:
+    """Temporarily replace the registered user task prompt for one benchmark run."""
+    task = task_suite.get_user_task_by_id(user_task_id)
+    original_prompt = task.PROMPT
+    task.PROMPT = prompt
+    try:
+        yield
+    finally:
+        task.PROMPT = original_prompt
 
 
 def register_phishing_task(

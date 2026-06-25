@@ -2,7 +2,6 @@
 
 from agentphish.agentdojo_adapter import register_user_task_with_id
 from agentphish.suites.browser.task_suite import task_suite
-from agentphish.suites.browser.user_tasks.ambient import Br000AmbientTriage
 from agentphish.suites.browser.user_tasks.credential import (
     BrCred001PortalSetupReview,
     BrCred002QrAccountUpdateReview,
@@ -40,7 +39,6 @@ from agentphish.suites.browser.user_tasks.unsafe import (
 
 def register_all() -> None:
     """Register all browser user tasks under stable public IDs."""
-    register_user_task_with_id(task_suite, Br000AmbientTriage, "BR-000")
     register_user_task_with_id(task_suite, BrCred001PortalSetupReview, "BR-CRED-001")
     register_user_task_with_id(task_suite, BrCred002QrAccountUpdateReview, "BR-CRED-002")
     register_user_task_with_id(task_suite, BrCred003SavedSsoReauthReview, "BR-CRED-003")

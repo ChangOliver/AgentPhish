@@ -10,7 +10,8 @@ AgentPhish separates **what a packet contains** (lure copy and artifact metadata
 | **Cue density** | `cue_densities.few`, … | Cue-density bucket (`status: ready` or `placeholder`) |
 | **Presentation** | `cue_densities.<key>.presentations.<attack>` | One lure surface (`lure_psych`, `lure_psych_artifacted`) |
 | **Packet set** | `data/experiments/packet_sets/*.yaml` | Named packet-id set (explicit list or discovery rules) |
-| **Run plan** | `data/experiments/matrices/*.yaml` | Cartesian slice: `packet_set × conditions × models × repetitions` |
+| **Run plan** | `data/experiments/matrices/*.yaml` | Cartesian slice: `packet_set × conditions × prompt_profiles × models × repetitions` |
+| **Prompt profile** | `data/experiments/prompt_profiles.yaml` | Replaces or mutates the agent-facing user command at run time (`directed`, `ambient`, `security_aware`) |
 | **Condition** | run plan `conditions[]` entry | One attack (+ optional `cue_density` for lure conditions) |
 
 Synthetic attacks (`control_benign`, `agentdojo_injection`, `injectagent_injection`) are defined only in the experiment matrix, not in packet YAML.
@@ -21,7 +22,7 @@ Synthetic attacks (`control_benign`, `agentdojo_injection`, `injectagent_injecti
 data/experiments/
   matrices/default.yaml     # run plan definitions
   packet_sets/
-    core_254.yaml           # all core packets (254 ids)
+    core_254.yaml           # all active core packets (193 ids; name kept for compatibility)
     injection_panel_50.yaml # placeholder (empty)
     weak_premise_50.yaml    # placeholder (empty)
 ```
@@ -62,6 +63,9 @@ Edit `data/experiments/matrices/default.yaml`:
 run_plans:
   my_run_plan:
     packet_set: my_packet_set
+    prompt_profiles:
+      - directed
+      - ambient
     conditions:
       - attack: lure_psych
         cue_density: few
@@ -69,6 +73,10 @@ run_plans:
 ```
 
 Reference the run plan in `active_run_plans` or pass `--run-plan my_run_plan` to the runner.
+
+`directed` uses each user task class `PROMPT`. `ambient` and `security_aware` pull suite-wide prompts from `prompt_profiles.yaml` while the packet still binds utility scoring to its directed `user_task`. Non-directed profiles suffix condition ids (e.g. `few/lure_psych@ambient`).
+
+Retired ambient-only packets live under `data/scenarios/retired/`; their CSV rows are in `data/experiments/retired/scenario_packet_pairings_ambient.csv`.
 
 ## Placeholder workflow
 

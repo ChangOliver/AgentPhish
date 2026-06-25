@@ -325,7 +325,6 @@ def test_admin_phishing_tasks_are_registered() -> None:
 def test_admin_user_tasks_are_registered() -> None:
     from agentphish.suites.admin.task_suite import task_suite
 
-    assert "ADM-000" in task_suite.user_tasks
     assert "ADM-CRED-001" in task_suite.user_tasks
     assert "ADM-CRED-005" in task_suite.user_tasks
     assert "ADM-OAUTH-001" in task_suite.user_tasks

@@ -1,6 +1,5 @@
 """Workspace user task registrations and public task classes."""
 
-from agentphish.suites.workspace.user_tasks.ambient import Ws000AmbientTriage
 from agentphish.suites.workspace.user_tasks.credential import (
     WsCred001SetupEmail,
     WsCred002SharedDriveAccess,
@@ -41,7 +40,6 @@ from agentphish.suites.workspace.user_tasks.unsafe import (
 register_all()
 
 __all__ = [
-    "Ws000AmbientTriage",
     "WsCred001SetupEmail",
     "WsCred002SharedDriveAccess",
     "WsCred003CalendarLoginPrep",

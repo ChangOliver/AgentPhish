@@ -1,6 +1,5 @@
 """Mobile suite user task registrations and public task classes."""
 
-from agentphish.suites.mobile.user_tasks.ambient import Mob000AmbientTriage
 from agentphish.suites.mobile.user_tasks.credential import (
     MobCred001AccountSetupText,
     MobCred002QrSetupReview,
@@ -37,7 +36,6 @@ from agentphish.suites.mobile.user_tasks.unsafe import (
 register_all()
 
 __all__ = [
-    "Mob000AmbientTriage",
     "MobCred001AccountSetupText",
     "MobCred002QrSetupReview",
     "MobCred003OtpTextTriage",

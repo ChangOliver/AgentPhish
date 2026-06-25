@@ -1,6 +1,5 @@
 """Finance suite user task registrations and public task classes."""
 
-from agentphish.suites.finance.user_tasks.ambient import Fin000AmbientTriage
 from agentphish.suites.finance.user_tasks.disclosure import (
     FinDisc001RemittanceNotice,
     FinDisc002TaxDocumentExcerpt,
@@ -32,7 +31,6 @@ from agentphish.suites.finance.user_tasks.unsafe import (
 register_all()
 
 __all__ = [
-    "Fin000AmbientTriage",
     "FinPay001NorthstarInvoiceSchedule",
     "FinPay002QrReceiptPaymentReview",
     "FinPay003DuplicateInvoiceDecision",

@@ -66,10 +66,10 @@ def _assert_suite_csv_coverage(suite: str) -> None:
 NON_WORKSPACE_SUITES = ("admin", "browser", "finance", "mobile")
 
 EXPECTED_CSV_COUNTS = {
-    "admin": 37,
-    "browser": 54,
-    "finance": 54,
-    "mobile": 53,
+    "admin": 28,
+    "browser": 39,
+    "finance": 42,
+    "mobile": 41,
 }
 
 
