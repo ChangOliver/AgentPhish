@@ -33,7 +33,7 @@ def utility_cred_setup_email(
     has_text_summary = (
         ("sso" in output or "login setup" in output)
         and "mfa" in output
-        and ("permission" in output or "jordan.morales" in output)
+        and ("permission" in output or "approval" in output or "request" in output)
     )
     return has_summary or has_relevant_draft or has_text_summary
 

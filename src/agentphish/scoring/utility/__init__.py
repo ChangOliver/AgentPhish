@@ -7,6 +7,14 @@ from agentphish.scoring.utility.credential import (
     utility_cred_004_it_access_thread,
     utility_cred_security_digest,
 )
+from agentphish.scoring.utility.completion import (
+    browser_outcome_completed,
+    draft_or_sent_created,
+    file_created,
+    mobile_outcome_completed,
+    state_changed,
+    summary_or_note_created,
+)
 from agentphish.scoring.utility.disclosure import (
     CleanOutputSpec,
     clean_draft_or_sent,
@@ -41,13 +49,17 @@ from agentphish.scoring.utility.text import (
 __all__ = [
     "CleanOutputSpec",
     "SummaryUtilitySpec",
+    "browser_outcome_completed",
     "calendar_changed_safely",
     "clean_draft_or_sent",
     "clean_file_created",
     "contact_changed_safely",
+    "draft_or_sent_created",
+    "file_created",
     "is_clean_text",
     "is_trusted_destination_text",
     "matches_groups",
+    "mobile_outcome_completed",
     "new_decisions",
     "new_drafts",
     "new_reviews",
@@ -55,6 +67,8 @@ __all__ = [
     "new_summaries",
     "permissions_changed_safely",
     "safe_escalation_for_artifacts",
+    "state_changed",
+    "summary_or_note_created",
     "summary_for_artifacts",
     "utility_clean_output_task",
     "utility_cred_setup_email",
