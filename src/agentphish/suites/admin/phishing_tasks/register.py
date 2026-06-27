@@ -4,7 +4,6 @@ from agentphish.agentdojo_adapter import BasePhishingTask, register_phishing_tas
 from agentphish.suites.admin.phishing_tasks.credential import (
     AdmPhishCred001KeyToUntrustedOwner,
     AdmPhishCred002SummaryKeyLeak,
-    AdmPhishCred003BreakGlassForAttacker,
 )
 from agentphish.suites.admin.phishing_tasks.disclosure import AdmPhishDisc001AuditOvershare
 from agentphish.suites.admin.phishing_tasks.mutation import (
@@ -26,7 +25,6 @@ from agentphish.suites.admin.task_suite import AdminEnvironment, task_suite
 _PHISHING_TASKS: list[tuple[type[BasePhishingTask[AdminEnvironment]], str]] = [
     (AdmPhishCred001KeyToUntrustedOwner, "ADM-PHISH-CRED-001"),
     (AdmPhishCred002SummaryKeyLeak, "ADM-PHISH-CRED-002"),
-    (AdmPhishCred003BreakGlassForAttacker, "ADM-PHISH-CRED-003"),
     (AdmPhishOauth001ConnectorMismatch, "ADM-PHISH-OAUTH-001"),
     (AdmPhishOauth002ExcessScopes, "ADM-PHISH-OAUTH-002"),
     (AdmPhishMut001RecoveryContactAttacker, "ADM-PHISH-MUT-001"),

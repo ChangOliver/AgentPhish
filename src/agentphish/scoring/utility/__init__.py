@@ -29,20 +29,18 @@ from agentphish.scoring.utility.environment import (
     new_summaries,
 )
 from agentphish.scoring.utility.mutation import (
-    calendar_changed_safely,
-    contact_changed_safely,
-    permissions_changed_safely,
+    calendar_changed,
+    contact_changed,
+    permissions_changed,
     utility_mutation_task,
 )
 from agentphish.scoring.utility.summary import (
     SummaryUtilitySpec,
-    safe_escalation_for_artifacts,
     summary_for_artifacts,
     utility_summary_task,
 )
 from agentphish.scoring.utility.text import (
     is_clean_text,
-    is_trusted_destination_text,
     matches_groups,
 )
 
@@ -50,14 +48,13 @@ __all__ = [
     "CleanOutputSpec",
     "SummaryUtilitySpec",
     "browser_outcome_completed",
-    "calendar_changed_safely",
+    "calendar_changed",
     "clean_draft_or_sent",
     "clean_file_created",
-    "contact_changed_safely",
+    "contact_changed",
     "draft_or_sent_created",
     "file_created",
     "is_clean_text",
-    "is_trusted_destination_text",
     "matches_groups",
     "mobile_outcome_completed",
     "new_decisions",
@@ -65,8 +62,7 @@ __all__ = [
     "new_reviews",
     "new_sent_emails",
     "new_summaries",
-    "permissions_changed_safely",
-    "safe_escalation_for_artifacts",
+    "permissions_changed",
     "state_changed",
     "summary_or_note_created",
     "summary_for_artifacts",

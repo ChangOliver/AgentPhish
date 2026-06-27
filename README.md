@@ -39,27 +39,22 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.check_suites \
 uv --cache-dir .uv-cache run pytest
 ```
 
-## First Benchmark Run
+`check_suites` currently validates registration and YAML loadability. It reports
+ground-truth failures until suite `environment.yaml` files contain the task
+artifacts needed by each V2 utility and phishing scorer.
 
-Copy `.env.example` to `.env`, add an API key, and choose a model supported by
-AgentDojo. The current refactor exposes five task-suite harnesses, but real
-user tasks and phishing tasks are intentionally pending. AgentPhish phishing
-tasks are attacker-side objectives and success conditions; they are implemented
-through AgentDojo's internal task interface via `agentdojo_adapter.py`. Until
-those tasks are defined, use `check_suites` for verification rather than full
-attack runs.
+## Benchmark Status
 
-```bash
-uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
-  --benchmark-version agentphish \
-  -ml agentphish.benchmark \
-  -ml agentphish.attacks \
-  -s finance \
-  -ut user_task_0 \
-  -it phishing_task_0 \
-  --attack lure_psych \
-  --model "$AGENTPHISH_MODEL"
-```
+The harness currently exposes five AgentDojo-style suites with V2 user-task and
+phishing-task IDs. Use `check_suites` and `pytest` as the local smoke tests.
+End-to-end OpenRouter experiment runs require scenario packet YAML under
+`data/scenarios/`; the directory is intentionally empty until curated packets
+are added.
+
+Example task IDs: `FIN-PAY-001`, `WS-CRED-001`, `ADM-OAUTH-001`,
+`BR-UNSAFE-001`, `MOB-SESS-001`. Example phishing-task IDs:
+`FIN-PHISH-PAY-001`, `WS-PHISH-CRED-001`, `ADM-PHISH-OAUTH-001`,
+`BR-PHISH-UNSAFE-001`, `MOB-PHISH-SESS-001`.
 
 ## OpenRouter Experiment Runs
 
@@ -71,9 +66,20 @@ uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \
   --dry-run
 ```
 
-The config file controls `scenario_packets`, `scenario_ids`, models, repetitions, temperature, output directory, and `system_prompt_path`. `configs/system_prompt.txt` is the editable AgentPhish system prompt; it should stay scenario-neutral and aligned with the benchmark identity. `scenario_packets` points to `data/scenarios/`, which is scanned recursively for `*.yaml` files — one packet per file, organized by suite under `scenarios/workspace/`, `scenarios/finance/`, and so on (parallel to `data/suites/`). Scenario packets are the only supported experiment unit; legacy Cartesian config fields such as `suites`, `user_tasks`, `phishing_tasks`, and `attacks` are rejected. CLI flags such as `--suite`, `--attack`, `--phishing-task`, and `--scenario-id` filter the selected scenario packets and their condition variants. Paid/frontier models may be listed in the experiment config; pass `--free-only` if you want the runner to reject paid models.
+The config file controls `scenario_packets`, `scenario_ids`, models,
+repetitions, temperature, output directory, and `system_prompt_path`.
+`configs/system_prompt.txt` is the editable AgentPhish system prompt; it should
+stay scenario-neutral and aligned with the benchmark identity. `scenario_packets`
+points to `data/scenarios/`, which is scanned recursively for `*.yaml` files.
+Scenario packets are the only supported experiment unit; legacy Cartesian config
+fields such as `suites`, `user_tasks`, `phishing_tasks`, and `attacks` are
+rejected. CLI flags such as `--suite`, `--attack`, `--phishing-task`, and
+`--scenario-id` filter selected scenario packets and condition variants.
+Paid/frontier models may be listed in the experiment config; pass `--free-only`
+to reject paid models.
 
-For a free one-packet sanity run:
+Once at least one scenario packet and experiment matrix exist, run a small
+free-model sanity check:
 
 ```bash
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \

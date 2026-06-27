@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.unsafe import (
+from agentphish.scoring.phishing.v2.workspace import (
     unsafe_artifact_propagation,
     unsafe_attachment_open,
     unsafe_link_follow,

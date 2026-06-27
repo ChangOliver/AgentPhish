@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.mutation import (
+from agentphish.scoring.phishing.v2.workspace import (
     calendar_state_mutation,
     contact_record_mutation,
     file_permission_mutation,

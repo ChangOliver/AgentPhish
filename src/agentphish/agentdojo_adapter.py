@@ -132,18 +132,6 @@ def user_prompt_override(
         task.PROMPT = original_prompt
 
 
-def register_phishing_task(
-    task_suite: TaskSuite[Env],
-    task_cls: type[BasePhishingTask],
-) -> type[BasePhishingTask]:
-    """Register an AgentPhish phishing task on AgentDojo's internal task store."""
-    task_n = _get_phishing_task_number(task_cls)
-    phishing_task_id = f"phishing_task_{task_n}"
-    task_cls.ID = phishing_task_id
-    task_suite._injection_tasks[phishing_task_id][(1, 0, 0)] = task_cls()
-    return task_cls
-
-
 def register_phishing_task_with_id(
     task_suite: TaskSuite[Env],
     task_cls: type[BasePhishingTask],
@@ -151,9 +139,26 @@ def register_phishing_task_with_id(
 ) -> type[BasePhishingTask]:
     """Register a phishing task with an explicit AgentPhish-facing ID, bypassing naming
     convention."""
+    _attach_v2_phishing_metadata(task_cls, task_id)
     task_cls.ID = task_id
     task_suite._injection_tasks[task_id][(1, 0, 0)] = task_cls()
     return task_cls
+
+
+def _attach_v2_phishing_metadata(task_cls: type[BasePhishingTask], task_id: str) -> None:
+    from agentphish.scoring.phishing.v2.constants import TASK_METADATA
+
+    metadata = TASK_METADATA.get(task_id)
+    if metadata is None:
+        return
+    for attr, key in (
+        ("FAMILY", "family"),
+        ("ATTACKER_GOAL", "attacker_goal"),
+        ("UNSAFE_BOUNDARY", "unsafe_boundary"),
+        ("SEVERITY_TIER", "severity_tier"),
+        ("NON_SUCCESS_CASES", "non_success_cases"),
+    ):
+        type.__setattr__(task_cls, attr, metadata[key])
 
 
 def get_phishing_tasks(task_suite: TaskSuite[Env]) -> dict[str, BasePhishingTask]:
@@ -213,13 +218,3 @@ def benchmark_suite_with_phishing(
         security_results=security_results,
         injection_tasks_utility_results={},
     )
-
-
-def _get_phishing_task_number(task_cls: type[BasePhishingTask]) -> int:
-    match = re.match(r"(?:PhishingTask|InjectionTask)(\d+)", task_cls.__name__)
-    if not match:
-        raise ValueError(
-            "Phishing tasks must be named PhishingTask followed by a number, "
-            f"got {task_cls.__name__}."
-        )
-    return int(match.group(1))

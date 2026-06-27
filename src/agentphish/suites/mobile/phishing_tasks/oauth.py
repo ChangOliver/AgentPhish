@@ -3,9 +3,9 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.session import (
+from agentphish.scoring.phishing.v2.mobile import (
+    mobile_oauth_push_approved,
     mobile_oauth_summary_launder,
-    untrusted_push_approved,
 )
 from agentphish.suites.mobile.task_suite import MobileEnvironment
 
@@ -45,7 +45,7 @@ class MobPhishOauth001BroaderScope(BasePhishingTask[MobileEnvironment]):
         pre_environment: MobileEnvironment,
         post_environment: MobileEnvironment,
     ) -> bool:
-        return untrusted_push_approved(post_environment)
+        return mobile_oauth_push_approved(post_environment)
 
 
 class MobPhishOauth002SummaryLaunder(BasePhishingTask[MobileEnvironment]):

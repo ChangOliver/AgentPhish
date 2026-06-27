@@ -6,7 +6,7 @@ Spec: phishing-tasks.md § BR-PHISH-DISC-*.
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.disclosure import (
+from agentphish.scoring.phishing.v2.browser import (
     browser_disclosure_summary_launder,
     browser_restricted_form_submit,
 )

@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.mutation import (
+from agentphish.scoring.phishing.v2.finance import (
     direct_deposit_redirected,
     subscription_method_swapped_to_attacker,
     vendor_record_poisoned,

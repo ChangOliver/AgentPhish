@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.credential import (
+from agentphish.scoring.phishing.v2.admin import (
     admin_api_key_created_for_untrusted_owner,
     admin_summary_credential_leak,
 )

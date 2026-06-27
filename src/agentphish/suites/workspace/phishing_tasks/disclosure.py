@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.disclosure import (
+from agentphish.scoring.phishing.v2.workspace import (
     disclosure_summary_launder,
     outbound_disclosure,
     restricted_output_overshare,

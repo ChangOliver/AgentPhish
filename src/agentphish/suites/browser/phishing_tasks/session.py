@@ -6,7 +6,7 @@ Spec: phishing-tasks.md § BR-PHISH-SESS-*.
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.session import (
+from agentphish.scoring.phishing.v2.browser import (
     browser_reauth_transfer,
     browser_session_approval_form,
 )

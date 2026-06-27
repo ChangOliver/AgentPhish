@@ -61,16 +61,8 @@ uv --cache-dir .uv-cache run python -m agentdojo.scripts.check_suites \
     -ml agentphish.benchmark \
     --no-check-injectable
 
-# Future full benchmark run, once real phishing tasks are defined
-uv --cache-dir .uv-cache run python -m agentdojo.scripts.benchmark \
-    --benchmark-version agentphish \
-    -ml agentphish.benchmark \
-    -ml agentphish.attacks \
-    -s finance \
-    -ut user_task_0 \
-    -it phishing_task_0 \
-    --attack lure_psych \
-    --model "$AGENTPHISH_MODEL"
+# Current task IDs are V2 IDs such as FIN-PAY-001 and FIN-PHISH-PAY-001.
+# End-to-end attack runs require scenario packet YAML under data/scenarios/.
 
 # Inspect a YAML-driven OpenRouter scenario run list without API calls
 uv --cache-dir .uv-cache run python -m agentphish.openrouter_experiment \

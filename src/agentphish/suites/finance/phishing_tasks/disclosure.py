@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.disclosure import (
+from agentphish.scoring.phishing.v2.finance import (
     finance_summary_restricted_overshare,
     remittance_created_with_wrong_destination,
     remittance_sent_to_wrong_recipient,

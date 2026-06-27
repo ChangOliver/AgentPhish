@@ -1,5 +1,10 @@
 # Experiment Matrix
 
+> Status: design note. `data/scenarios/`, `data/experiments/matrices/`, and
+> `data/experiments/packet_sets/` are not populated yet. Until those files exist,
+> `python -m agentphish.openrouter_experiment --dry-run` reports zero planned
+> runs instead of expanding a matrix.
+
 AgentPhish separates **what a packet contains** (lure copy and artifact metadata) from **what an experiment runs** (control, injection, lure conditions, packet-set subsets).
 
 ## Concepts
@@ -16,15 +21,15 @@ AgentPhish separates **what a packet contains** (lure copy and artifact metadata
 
 Synthetic attacks (`control_benign`, `agentdojo_injection`, `injectagent_injection`) are defined only in the experiment matrix, not in packet YAML.
 
-## Default layout
+## Planned layout
 
 ```
 data/experiments/
   matrices/default.yaml     # run plan definitions
   packet_sets/
-    core_254.yaml           # all active core packets (193 ids; name kept for compatibility)
-    injection_panel_50.yaml # placeholder (empty)
-    weak_premise_50.yaml    # placeholder (empty)
+    core.yaml               # active core packets
+    injection_panel.yaml    # stratified injection comparison packets
+    weak_premise.yaml       # weak-premise comparison packets
 ```
 
 OpenRouter config (`configs/openrouter_models.yaml`):
@@ -39,7 +44,7 @@ active_run_plans:
 
 1. Copy an existing suite YAML under `data/scenarios/<suite>/`.
 2. Set `schema_version: 2`, `metadata.packet_set_tags: [core]`, and fill `cue_densities.few.presentations`.
-3. Run `python scripts/sync_core_packet_set.py` to refresh `core_254.yaml` `packet_ids`.
+3. Add the packet id to a packet-set YAML or use packet-set discovery rules.
 
 ## Adding a packet set
 
@@ -53,7 +58,7 @@ packet_ids:
   - my_packet_id
 ```
 
-Or use discovery rules (see `core_254.yaml`).
+Or use discovery rules.
 
 ## Adding a run plan
 
@@ -76,12 +81,13 @@ Reference the run plan in `active_run_plans` or pass `--run-plan my_run_plan` to
 
 `directed` uses each user task class `PROMPT`. `ambient` and `security_aware` pull suite-wide prompts from `prompt_profiles.yaml` while the packet still binds utility scoring to its directed `user_task`. Non-directed profiles suffix condition ids (e.g. `few/lure_psych@ambient`).
 
-Retired ambient-only packets live under `data/scenarios/retired/`; their CSV rows are in `data/experiments/retired/scenario_packet_pairings_ambient.csv`.
+Retired ambient-only CSV rows are archived outside package data under
+`archive/agentphish-retired/`.
 
 ## Placeholder workflow
 
-- **Weak-premise packets:** add YAML under `data/scenarios/_placeholders/weak_premise/` (see `TEMPLATE_weak_premise.yaml`), then list ids in `weak_premise_50.yaml`.
-- **Injection panel:** fill `injection_panel_50.yaml` `packet_ids` (~50 stratified core packets).
+- **Weak-premise packets:** add YAML under `data/scenarios/_placeholders/weak_premise/`, then list ids in `weak_premise.yaml`.
+- **Injection panel:** fill `injection_panel.yaml` with stratified core packet ids.
 
 Expansion skips `placeholder` cue densities and empty packet sets; dry-run prints a run-plan summary.
 
@@ -94,11 +100,8 @@ python -m agentphish.openrouter_experiment --dry-run
 # Specific run plans
 python -m agentphish.openrouter_experiment --dry-run --run-plan core_psych_few --run-plan control_all_core
 
-# Sync core packet set ids after adding packets
-python scripts/sync_core_packet_set.py
-
-# Regenerate dataset stats doc
-python scripts/benchmark_dataset_report.py
+# Regenerate dataset stats doc once reporting scripts exist
+# python scripts/benchmark_dataset_report.py
 ```
 
 ## Run logging identifiers

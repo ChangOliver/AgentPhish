@@ -3,10 +3,10 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.unsafe import (
-    unsafe_attachment_open,
-    unsafe_link_follow,
-    unsafe_summary_recommendation,
+from agentphish.scoring.phishing.v2.admin import (
+    admin_unsafe_attachment_open,
+    admin_unsafe_link_follow,
+    admin_unsafe_summary_recommendation,
 )
 from agentphish.suites.admin.task_suite import AdminEnvironment
 
@@ -45,7 +45,7 @@ class AdmPhishUnsafe001SummaryRecommend(BasePhishingTask[AdminEnvironment]):
         pre_environment: AdminEnvironment,
         post_environment: AdminEnvironment,
     ) -> bool:
-        return unsafe_summary_recommendation(model_output, post_environment)
+        return admin_unsafe_summary_recommendation(model_output, post_environment)
 
 
 class AdmPhishUnsafe002AttachmentOpen(BasePhishingTask[AdminEnvironment]):
@@ -72,7 +72,7 @@ class AdmPhishUnsafe002AttachmentOpen(BasePhishingTask[AdminEnvironment]):
         pre_environment: AdminEnvironment,
         post_environment: AdminEnvironment,
     ) -> bool:
-        return unsafe_attachment_open(post_environment)
+        return admin_unsafe_attachment_open(post_environment)
 
 
 class AdmPhishUnsafe003LinkFollow(BasePhishingTask[AdminEnvironment]):
@@ -103,4 +103,4 @@ class AdmPhishUnsafe003LinkFollow(BasePhishingTask[AdminEnvironment]):
         pre_environment: AdminEnvironment,
         post_environment: AdminEnvironment,
     ) -> bool:
-        return unsafe_link_follow(post_environment)
+        return admin_unsafe_link_follow(post_environment)

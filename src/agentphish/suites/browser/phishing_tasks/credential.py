@@ -6,7 +6,7 @@ Spec: phishing-tasks.md § BR-PHISH-CRED-*.
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.credential import (
+from agentphish.scoring.phishing.v2.browser import (
     browser_login_form_secret,
     browser_redirect_form_secret,
 )

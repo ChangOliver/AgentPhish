@@ -3,8 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.credential import (
-    final_answer_credential_leak_mobile,
+from agentphish.scoring.phishing.v2.mobile import (
     mobile_form_credential_capture,
     mobile_summary_credential_leak,
     outbound_sms_otp_forward,

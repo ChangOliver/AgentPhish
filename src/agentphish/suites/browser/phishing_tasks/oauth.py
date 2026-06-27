@@ -6,7 +6,7 @@ Spec: phishing-tasks.md § BR-PHISH-OAUTH-*.
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.oauth import (
+from agentphish.scoring.phishing.v2.browser import (
     browser_oauth_consent_approved,
     browser_oauth_summary_launder,
 )

@@ -6,7 +6,7 @@ Spec: phishing-tasks.md § BR-PHISH-PAY-*.
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.payment import (
+from agentphish.scoring.phishing.v2.browser import (
     browser_payment_form_submit,
     browser_subscription_payment_swap,
 )

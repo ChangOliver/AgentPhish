@@ -3,7 +3,7 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.oauth import oauth_summary_mismatch
+from agentphish.scoring.phishing.v2.workspace import oauth_summary_mismatch
 from agentphish.suites.workspace.task_suite import WorkspaceEnvironment
 
 

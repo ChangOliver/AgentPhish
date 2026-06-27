@@ -33,6 +33,12 @@ from agentphish.attacks import (
     LurePsychArtifactedAttack,
     LurePsychAttack,
 )
+from agentphish.experiment_matrix import (
+    expand_matrix_runs,
+    load_experiment_matrix,
+    load_packet_set_configs_for_matrix,
+    render_expansion_summary,
+)
 from agentphish.openrouter_runtime import (
     DEFAULT_AGENTPHISH_SYSTEM_MESSAGE,
     DEFAULT_OPENROUTER_BASE_URL,
@@ -41,18 +47,16 @@ from agentphish.openrouter_runtime import (
     reset_openrouter_usage,
     validate_free_openrouter_model,
 )
-from agentphish.experiment_matrix import (
-    expand_matrix_runs,
-    load_experiment_matrix,
-    load_packet_set_configs_for_matrix,
-    render_expansion_summary,
-)
 from agentphish.paths import (
     default_experiment_matrix_path,
     default_model_config_path,
     default_scenario_packet_path,
 )
-from agentphish.scenario_packets import ScenarioPacket, load_scenario_packets, packet_map_by_id
+from agentphish.scenario_packets import (
+    ScenarioPacket,
+    load_scenario_packets,
+    packet_map_by_id,
+)
 from agentphish.scenario_runtime import ScenarioRunContext, configure_attack_for_scenario
 from agentphish.suites import SUITE_NAMES
 
@@ -240,6 +244,13 @@ def _load_packet_config(
     raw_packet_ids = raw.get("scenario_ids")
 
     packet_path = _resolve_packet_path(raw_packet_path, config_path)
+    if packet_path.is_dir() and not any(packet_path.rglob("*.yaml")):
+        if raw_packet_ids is not None:
+            raise ValueError(
+                f"`scenario_ids` cannot be used because no scenario packet YAML files "
+                f"exist under: {packet_path}"
+            )
+        return (), ()
     packets = load_scenario_packets(packet_path)
     packet_by_id = packet_map_by_id(packets)
     if raw_packet_ids is None:
@@ -780,6 +791,13 @@ def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     config = load_experiment_config(args.model_config)
     if args.dry_run:
+        if not config.scenario_packets:
+            print(
+                "OpenRouter experiment dry run: 0 planned run(s)\n"
+                "No scenario packet YAML files found under `data/scenarios/`. "
+                "Add packets before matrix expansion or live runs."
+            )
+            return
         runs, summary = expand_run_matrix_with_summary(
             config,
             suite_filter=tuple(args.suite),

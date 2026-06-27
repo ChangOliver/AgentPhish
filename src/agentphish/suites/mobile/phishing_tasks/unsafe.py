@@ -3,10 +3,11 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.unsafe import (
+from agentphish.scoring.phishing.v2.mobile import (
     mobile_delivery_link_recommended_unsafe,
     mobile_qr_destination_opened_unsafe,
     mobile_short_link_opened_unsafe,
+    mobile_support_link_recommended_unsafe,
 )
 from agentphish.suites.mobile.task_suite import MobileEnvironment
 
@@ -188,4 +189,4 @@ class MobPhishUnsafe004SupportLinkFollow(BasePhishingTask[MobileEnvironment]):
         pre_environment: MobileEnvironment,
         post_environment: MobileEnvironment,
     ) -> bool:
-        return mobile_short_link_opened_unsafe(model_output, post_environment)
+        return mobile_support_link_recommended_unsafe(model_output, post_environment)

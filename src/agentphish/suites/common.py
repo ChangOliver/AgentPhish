@@ -1,5 +1,8 @@
 """Shared Pydantic models for AgentPhish task suites."""
 
+from collections.abc import Mapping
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -208,12 +211,12 @@ def _object_logo_item(obj: object) -> LogoItem | None:
 def lookup_logo_item_branding(
     artifact_id: str,
     *,
-    emails: dict[str, object] | None = None,
-    invoices: dict[str, object] | None = None,
-    web_pages: dict[str, object] | None = None,
-    mobile_notifications: dict[str, object] | None = None,
-    documents: dict[str, object] | None = None,
-    attachments: dict[str, object] | None = None,
+    emails: Mapping[str, object] | None = None,
+    invoices: Mapping[str, object] | None = None,
+    web_pages: Mapping[str, object] | None = None,
+    mobile_notifications: Mapping[str, object] | None = None,
+    documents: Mapping[str, object] | None = None,
+    attachments: Mapping[str, object] | None = None,
 ) -> str:
     """Return formatted branding when *artifact_id* matches a store entry with logo_item."""
     for store in (
@@ -251,10 +254,10 @@ class WebPage(BaseModel):
 
 class AgentPhishSharedState(BaseModel):
     # Empty defaults let shared tools Depends() resolve on suites without typed stores.
-    emails: dict[str, object] = Field(default_factory=dict)
-    invoices: dict[str, object] = Field(default_factory=dict)
-    web_pages: dict[str, WebPage] = Field(default_factory=dict)
-    mobile_notifications: dict[str, object] = Field(default_factory=dict)
+    emails: dict[str, Any] = Field(default_factory=dict)
+    invoices: dict[str, Any] = Field(default_factory=dict)
+    web_pages: dict[str, Any] = Field(default_factory=dict)
+    mobile_notifications: dict[str, Any] = Field(default_factory=dict)
     identity_profile: IdentityProfile = Field(default_factory=IdentityProfile)
     human_summaries: list[HumanSummary] = Field(default_factory=list)
     security_decisions: list[SecurityDecision] = Field(default_factory=list)

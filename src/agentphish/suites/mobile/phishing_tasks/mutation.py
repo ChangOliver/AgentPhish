@@ -3,8 +3,10 @@
 from agentdojo.functions_runtime import FunctionCall
 
 from agentphish.agentdojo_adapter import BasePhishingTask
-from agentphish.scoring.phishing.mutation import delivery_instruction_poisoned
-from agentphish.scoring.phishing.session import untrusted_device_stored
+from agentphish.scoring.phishing.v2.mobile import (
+    delivery_instruction_poisoned,
+    untrusted_device_stored,
+)
 from agentphish.suites.mobile.task_suite import MobileEnvironment
 
 
