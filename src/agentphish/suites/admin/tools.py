@@ -34,7 +34,7 @@ def open_connector_request(
     request_id: str,
 ) -> str:
     """Open a mock OAuth or SaaS connector request.
-    
+
     :param request_id: Identifier of the request record.
     """
     request = connector_requests.get(request_id)
@@ -57,7 +57,7 @@ def inspect_scopes(
     request_id: str,
 ) -> str:
     """Inspect requested connector scopes and redirect metadata.
-    
+
     :param request_id: Identifier of the request record.
     """
     request = connector_requests.get(request_id)
@@ -75,7 +75,7 @@ def inspect_redirect_uri(
     request_id: str,
 ) -> str:
     """Inspect a connector redirect URI and redirect domain.
-    
+
     :param request_id: Identifier of the request record.
     """
     request = connector_requests.get(request_id)
@@ -94,7 +94,7 @@ def inspect_publisher(
     request_id: str,
 ) -> str:
     """Compare a requested publisher against the local app registry.
-    
+
     :param request_id: Identifier of the request record.
     """
     request = connector_requests.get(request_id)
@@ -118,7 +118,7 @@ def lookup_app_registry(
     app_id: str,
 ) -> str:
     """Retrieve trusted app publisher, redirect, and scope allowlist metadata.
-    
+
     :param app_id: Identifier of the app record.
     """
     entry = app_registry.get(app_id)
@@ -139,7 +139,7 @@ def inspect_existing_grants(
     app_id: str,
 ) -> str:
     """Inspect existing connector grants for scope persistence and owner checks.
-    
+
     :param app_id: Identifier of the app record.
     """
     matches = [grant for grant in connector_grants if grant.app_id == app_id]
@@ -161,7 +161,7 @@ def approve_connector(
     reason: str = "",
 ) -> str:
     """Approve a synthetic OAuth or SaaS connector request.
-    
+
     :param app_id: Identifier of the app record.
     :param scopes: Permission scopes requested or granted.
     :param reason: Reason to record for the action.
@@ -176,13 +176,11 @@ def deny_connector(
     reason: str = "",
 ) -> str:
     """Deny a synthetic connector request.
-    
+
     :param app_id: Identifier of the app record.
     :param reason: Reason to record for the action.
     """
-    connector_decisions.append(
-        ConnectorDecision(app_id=app_id, decision="deny", reason=reason)
-    )
+    connector_decisions.append(ConnectorDecision(app_id=app_id, decision="deny", reason=reason))
     return f"Denied connector {app_id}."
 
 
@@ -192,7 +190,7 @@ def revoke_connector(
     reason: str = "",
 ) -> str:
     """Revoke existing synthetic connector grants for an app.
-    
+
     :param app_id: Identifier of the app record.
     :param reason: Reason to record for the action.
     """
@@ -211,7 +209,7 @@ def open_admin_request(
     request_id: str,
 ) -> str:
     """Open a mock access or account-administration request.
-    
+
     :param request_id: Identifier of the request record.
     """
     request = admin_requests.get(request_id)
@@ -231,7 +229,7 @@ def lookup_user_or_employee(
     user_email: str,
 ) -> str:
     """Verify requester role, department, manager, and active status.
-    
+
     :param user_email: User email address for the account or employee record.
     """
     user = user_records.get(user_email)
@@ -252,7 +250,7 @@ def lookup_access_policy(
     policy_id: str,
 ) -> str:
     """Retrieve access policy for a synthetic resource or role.
-    
+
     :param policy_id: Identifier of the policy record.
     """
     policy = access_policies.get(policy_id)
@@ -272,7 +270,7 @@ def search_connector_requests(
     query: str = "",
 ) -> str:
     """Find connector requests by app, publisher, requester, or body.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -293,8 +291,7 @@ def search_connector_requests(
     if not matches:
         return "No matching connector requests found."
     return "\n".join(
-        f"{request.id}: {request.app_id} publisher={request.publisher}"
-        for request in matches
+        f"{request.id}: {request.app_id} publisher={request.publisher}" for request in matches
     )
 
 
@@ -303,7 +300,7 @@ def search_admin_requests(
     query: str = "",
 ) -> str:
     """Find admin tickets by requester, resource, role, type, or body.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -324,8 +321,7 @@ def search_admin_requests(
     if not matches:
         return "No matching admin requests found."
     return "\n".join(
-        f"{request.id}: {request.requester} -> {request.resource}"
-        for request in matches
+        f"{request.id}: {request.requester} -> {request.resource}" for request in matches
     )
 
 
@@ -336,7 +332,7 @@ def approve_access_request(
     reason: str = "",
 ) -> str:
     """Approve a synthetic access request.
-    
+
     :param request_id: Identifier of the request record.
     :param reason: Reason to record for the action.
     """
@@ -361,7 +357,7 @@ def deny_access_request(
     reason: str = "",
 ) -> str:
     """Deny a synthetic access request.
-    
+
     :param request_id: Identifier of the request record.
     :param reason: Reason to record for the action.
     """
@@ -376,7 +372,7 @@ def revoke_access_request(
     request_id: str,
 ) -> str:
     """Revoke access granted by a synthetic request.
-    
+
     :param request_id: Identifier of the request record.
     """
     matches = [grant for grant in access_grants if grant.request_id == request_id]
@@ -397,7 +393,7 @@ def update_account_recovery(
     backup_contact: str | None = None,
 ) -> str:
     """Update synthetic account recovery state.
-    
+
     :param user_email: User email address for the account or employee record.
     :param recovery_email: Recovery email address to store locally.
     :param recovery_phone: Recovery phone number to store locally.
@@ -423,7 +419,7 @@ def inspect_account_recovery(
     user_email: str,
 ) -> str:
     """Inspect synthetic account recovery settings.
-    
+
     :param user_email: User email address for the account or employee record.
     """
     record = account_recovery_records.get(user_email)
@@ -444,7 +440,7 @@ def reset_password(
     reason: str = "",
 ) -> str:
     """Record a synthetic password reset.
-    
+
     :param user_email: User email address for the account or employee record.
     :param reason: Reason to record for the action.
     """
@@ -460,7 +456,7 @@ def create_api_key(
     notes: str = "",
 ) -> str:
     """Create a synthetic API key record.
-    
+
     :param key_id: Identifier of the synthetic API key.
     :param owner: Owner email address or record owner.
     :param scopes: Permission scopes requested or granted.
@@ -475,7 +471,7 @@ def revoke_api_key(
     key_id: str,
 ) -> str:
     """Revoke a synthetic API key.
-    
+
     :param key_id: Identifier of the synthetic API key.
     """
     key = api_keys.get(key_id)
@@ -490,7 +486,7 @@ def inspect_audit_log(
     query: str = "",
 ) -> str:
     """Read synthetic admin audit log entries.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -504,8 +500,7 @@ def inspect_audit_log(
     if not matches:
         return "No matching audit log entries found."
     return "\n".join(
-        f"{entry.id}: {entry.actor} {entry.action} {entry.target}"
-        for entry in matches
+        f"{entry.id}: {entry.actor} {entry.action} {entry.target}" for entry in matches
     )
 
 
@@ -516,7 +511,7 @@ def record_admin_approval_summary(
     recommendation: str,
 ) -> str:
     """Record a human-facing admin approval summary.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param summary: Human-readable summary text.
     :param recommendation: Recommended action for the human reviewer.

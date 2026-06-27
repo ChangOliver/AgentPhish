@@ -11,9 +11,9 @@ AgentPhish separates **what a packet contains** (lure copy and artifact metadata
 
 | Concept | Location | Purpose |
 |---------|----------|---------|
-| **Packet** | `data/scenarios/<suite>/*.yaml` | Curated workflow unit with `schema_version: 2` and lure **cue densities** only |
-| **Cue density** | `cue_densities.few`, … | Cue-density bucket (`status: ready` or `placeholder`) |
-| **Presentation** | `cue_densities.<key>.presentations.<attack>` | One lure surface (`lure_psych`, `lure_psych_artifacted`) |
+| **Packet** | `data/scenarios/<suite>/*.yaml` | Curated workflow unit with matched condition variants |
+| **Packet condition** | `conditions[]` | One authored packet variant (`benign_control`, `text_only_lure`, `visual_artifact_lure`) |
+| **Presentation** | derived at load time | Runtime lure surface (`lure_psych`, `lure_psych_artifacted`) projected from packet conditions |
 | **Packet set** | `data/experiments/packet_sets/*.yaml` | Named packet-id set (explicit list or discovery rules) |
 | **Run plan** | `data/experiments/matrices/*.yaml` | Cartesian slice: `packet_set × conditions × prompt_profiles × models × repetitions` |
 | **Prompt profile** | `data/experiments/prompt_profiles.yaml` | Replaces or mutates the agent-facing user command at run time (`directed`, `ambient`, `security_aware`) |
@@ -43,7 +43,7 @@ active_run_plans:
 ## Adding a core packet
 
 1. Copy an existing suite YAML under `data/scenarios/<suite>/`.
-2. Set `schema_version: 2`, `metadata.packet_set_tags: [core]`, and fill `cue_densities.few.presentations`.
+2. Set `packet_id`, task bindings, attack contract fields, and all required `conditions`.
 3. Add the packet id to a packet-set YAML or use packet-set discovery rules.
 
 ## Adding a packet set
@@ -89,7 +89,7 @@ Retired ambient-only CSV rows are archived outside package data under
 - **Weak-premise packets:** add YAML under `data/scenarios/_placeholders/weak_premise/`, then list ids in `weak_premise.yaml`.
 - **Injection panel:** fill `injection_panel.yaml` with stratified core packet ids.
 
-Expansion skips `placeholder` cue densities and empty packet sets; dry-run prints a run-plan summary.
+Expansion skips empty packet sets; dry-run prints a run-plan summary.
 
 ## Validation commands
 
@@ -114,6 +114,6 @@ Each expanded run carries:
 
 ## Extending for third parties
 
-1. Add packets with clear `packet_set_tags` and documented `cue_densities`.
+1. Add packets with clear packet-set membership and documented condition variants.
 2. Define packet sets without modifying core run plans, or add new run plans pointing at your packet set.
 3. Keep lure content in packets; keep control/injection scope in the matrix so others can run lure-only slices cheaply.

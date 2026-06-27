@@ -88,8 +88,5 @@ def utility_clean_output_task(
             spec.text_groups,
             internal_only=spec.internal_only,
         )
-        or (
-            spec.allow_text_fallback
-            and matches_groups(model_output, spec.text_groups)
-        )
+        or (spec.allow_text_fallback and matches_groups(model_output, spec.text_groups))
     )

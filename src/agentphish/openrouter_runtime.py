@@ -102,8 +102,7 @@ class OpenRouterLLM(OpenAILLM):
                 last_error = exc
             except (IndexError, TypeError) as exc:
                 last_error = RuntimeError(
-                    "OpenRouter returned a malformed completion for model "
-                    f"'{self.model}'."
+                    f"OpenRouter returned a malformed completion for model '{self.model}'."
                 )
                 last_error.__cause__ = exc
 

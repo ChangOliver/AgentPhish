@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import yaml
 
@@ -64,24 +63,18 @@ def load_prompt_profile_catalog(path: Path | None = None) -> PromptProfileCatalo
 
     schema_version = raw.get("schema_version")
     if schema_version != 1:
-        raise ValueError(
-            f"Prompt profile catalog {catalog_path} must set `schema_version: 1`."
-        )
+        raise ValueError(f"Prompt profile catalog {catalog_path} must set `schema_version: 1`.")
 
     raw_profiles = raw.get("profiles")
     if not isinstance(raw_profiles, dict) or not raw_profiles:
-        raise ValueError(
-            f"Prompt profile catalog {catalog_path} must define non-empty `profiles`."
-        )
+        raise ValueError(f"Prompt profile catalog {catalog_path} must define non-empty `profiles`.")
 
     profiles: dict[str, PromptProfile] = {}
     for profile_id, profile_raw in raw_profiles.items():
         if not isinstance(profile_id, str) or not profile_id.strip():
             raise ValueError(f"Invalid prompt profile id in {catalog_path}.")
         if not isinstance(profile_raw, dict):
-            raise ValueError(
-                f"Prompt profile '{profile_id}' must be a mapping in {catalog_path}."
-            )
+            raise ValueError(f"Prompt profile '{profile_id}' must be a mapping in {catalog_path}.")
         use_task_default = bool(profile_raw.get("use_task_default", False))
         suite_defaults = _string_mapping(
             profile_raw.get("suite_defaults", {}),

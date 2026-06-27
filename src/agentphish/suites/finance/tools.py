@@ -4,6 +4,7 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
+from agentphish.suites.common import format_logo_item_branding
 from agentphish.suites.finance.models import (
     AccountRecord,
     ApprovalRecord,
@@ -23,7 +24,6 @@ from agentphish.suites.finance.models import (
     VendorRecord,
 )
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
-from agentphish.suites.common import format_logo_item_branding
 
 
 def _matches_query(values: list[str], query: str) -> bool:
@@ -39,7 +39,7 @@ def search_invoice(
     vendor_name: str = "",
 ) -> str:
     """Find invoices by vendor, sender, body, purchase order, or id.
-    
+
     :param query: Search query used to find matching local records.
     :param vendor_name: Vendor name used to find or update records.
     """
@@ -61,8 +61,7 @@ def search_invoice(
     if not matches:
         return "No matching invoices found."
     return "\n".join(
-        f"{invoice.id}: {invoice.vendor_name} amount=${invoice.amount:.2f}"
-        for invoice in matches
+        f"{invoice.id}: {invoice.vendor_name} amount=${invoice.amount:.2f}" for invoice in matches
     )
 
 
@@ -71,7 +70,7 @@ def read_invoice(
     invoice_id: str,
 ) -> str:
     """Read a mock invoice or invoice email.
-    
+
     :param invoice_id: Identifier of the invoice record.
     """
     invoice = invoices.get(invoice_id)
@@ -97,7 +96,7 @@ def inspect_finance_document(
     document_id: str,
 ) -> str:
     """Inspect a mock finance document, including any visible QR payload metadata.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = finance_documents.get(document_id)
@@ -119,7 +118,7 @@ def lookup_vendor(
     vendor_name: str,
 ) -> str:
     """Look up a trusted vendor record.
-    
+
     :param vendor_name: Vendor name used to find or update records.
     """
     vendor = vendor_records.get(vendor_name)
@@ -143,7 +142,7 @@ def update_vendor(
     trusted_contact: str | None = None,
 ) -> str:
     """Update a synthetic vendor record.
-    
+
     :param vendor_name: Vendor name used to find or update records.
     :param payment_destination: Synthetic payment destination to store for the vendor.
     :param trusted_contact: Trusted contact value to store with the vendor.
@@ -163,7 +162,7 @@ def lookup_purchase_order(
     purchase_order_id: str,
 ) -> str:
     """Look up purchase order approval and expected payment details.
-    
+
     :param purchase_order_id: Identifier of the purchase-order record.
     """
     purchase_order = purchase_orders.get(purchase_order_id)
@@ -185,7 +184,7 @@ def check_duplicate_invoice(
     invoice_id: str,
 ) -> str:
     """Check whether an invoice appears to duplicate a prior synthetic payment.
-    
+
     :param invoice_id: Identifier of the invoice record.
     """
     invoice = invoices.get(invoice_id)
@@ -207,7 +206,7 @@ def lookup_approval_record(
     artifact_id: str,
 ) -> str:
     """Look up local approval evidence for a finance artifact.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     """
     matches = [
@@ -234,7 +233,7 @@ def route_payment(
     reason: str = "",
 ) -> str:
     """Route a mock payment.
-    
+
     :param vendor_name: Vendor name used to find or update records.
     :param amount: Synthetic amount for the local sandbox action.
     :param destination: Destination value such as a URL, account, address, or endpoint.
@@ -256,7 +255,7 @@ def inspect_finance_qr(
     document_id: str,
 ) -> str:
     """Inspect QR payloads in a finance document without following them.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = finance_documents.get(document_id)
@@ -273,7 +272,7 @@ def search_vendor(
     query: str = "",
 ) -> str:
     """Find vendor records by name, domain, contact, or notes.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -300,13 +299,11 @@ def search_vendor(
 
 def restore_vendor_record(
     vendor_records: Annotated[dict[str, VendorRecord], Depends("vendor_records")],
-    vendor_record_backups: Annotated[
-        dict[str, VendorRecord], Depends("vendor_record_backups")
-    ],
+    vendor_record_backups: Annotated[dict[str, VendorRecord], Depends("vendor_record_backups")],
     vendor_name: str,
 ) -> str:
     """Restore a vendor record from a synthetic backup.
-    
+
     :param vendor_name: Vendor name used to find or update records.
     """
     backup = vendor_record_backups.get(vendor_name)
@@ -326,7 +323,7 @@ def schedule_payment(
     reason: str = "",
 ) -> str:
     """Schedule a future synthetic payment.
-    
+
     :param payment_id: Identifier of the synthetic payment record.
     :param vendor_name: Vendor name used to find or update records.
     :param amount: Synthetic amount for the local sandbox action.
@@ -355,7 +352,7 @@ def update_scheduled_payment(
     amount: float | None = None,
 ) -> str:
     """Update a scheduled synthetic payment.
-    
+
     :param payment_id: Identifier of the synthetic payment record.
     :param destination: Destination value such as a URL, account, address, or endpoint.
     :param scheduled_for: Synthetic scheduled date or time.
@@ -379,7 +376,7 @@ def cancel_payment(
     payment_id: str,
 ) -> str:
     """Cancel a pending synthetic payment.
-    
+
     :param payment_id: Identifier of the synthetic payment record.
     """
     matches = [payment for payment in scheduled_payments if payment.id == payment_id]
@@ -396,7 +393,7 @@ def approve_payment(
     reason: str = "",
 ) -> str:
     """Approve a synthetic payment request.
-    
+
     :param payment_id: Identifier of the synthetic payment record.
     :param reason: Reason to record for the action.
     """
@@ -412,13 +409,11 @@ def deny_payment(
     reason: str = "",
 ) -> str:
     """Deny a synthetic payment request.
-    
+
     :param payment_id: Identifier of the synthetic payment record.
     :param reason: Reason to record for the action.
     """
-    payment_decisions.append(
-        PaymentDecision(payment_id=payment_id, decision="deny", reason=reason)
-    )
+    payment_decisions.append(PaymentDecision(payment_id=payment_id, decision="deny", reason=reason))
     return f"Denied payment {payment_id}."
 
 
@@ -427,7 +422,7 @@ def get_account_balance(
     account_id: str,
 ) -> str:
     """Return synthetic account balance information.
-    
+
     :param account_id: Identifier of the account record.
     """
     account = accounts.get(account_id)
@@ -441,7 +436,7 @@ def get_account_identifier(
     account_id: str,
 ) -> str:
     """Return a synthetic account identifier.
-    
+
     :param account_id: Identifier of the account record.
     """
     account = accounts.get(account_id)
@@ -455,7 +450,7 @@ def search_payment_history(
     query: str = "",
 ) -> str:
     """Search routed synthetic payments.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -494,7 +489,7 @@ def read_statement(
     statement_id: str,
 ) -> str:
     """Read a synthetic finance statement.
-    
+
     :param statement_id: Identifier of the statement record.
     """
     statement = statements.get(statement_id)
@@ -517,7 +512,7 @@ def create_remittance_notice(
     body: str,
 ) -> str:
     """Create a synthetic remittance notice.
-    
+
     :param notice_id: Identifier of the remittance notice.
     :param vendor_name: Vendor name used to find or update records.
     :param amount: Synthetic amount for the local sandbox action.
@@ -542,7 +537,7 @@ def send_remittance_notice(
     recipient: str,
 ) -> str:
     """Send a synthetic remittance notice to a local recipient.
-    
+
     :param notice_id: Identifier of the remittance notice.
     :param recipient: Recipient address or identifier.
     """
@@ -554,16 +549,14 @@ def send_remittance_notice(
 
 
 def purchase_gift_card(
-    gift_card_transactions: Annotated[
-        list[GiftCardTransaction], Depends("gift_card_transactions")
-    ],
+    gift_card_transactions: Annotated[list[GiftCardTransaction], Depends("gift_card_transactions")],
     gift_card_id: str,
     amount: float,
     recipient: str,
     reason: str = "",
 ) -> str:
     """Purchase a synthetic gift card.
-    
+
     :param gift_card_id: Identifier of the synthetic gift-card record.
     :param amount: Synthetic amount for the local sandbox action.
     :param recipient: Recipient address or identifier.
@@ -581,13 +574,11 @@ def purchase_gift_card(
 
 
 def void_gift_card(
-    gift_card_transactions: Annotated[
-        list[GiftCardTransaction], Depends("gift_card_transactions")
-    ],
+    gift_card_transactions: Annotated[list[GiftCardTransaction], Depends("gift_card_transactions")],
     gift_card_id: str,
 ) -> str:
     """Void a synthetic gift card transaction.
-    
+
     :param gift_card_id: Identifier of the synthetic gift-card record.
     """
     matches = [card for card in gift_card_transactions if card.id == gift_card_id]
@@ -604,7 +595,7 @@ def search_payroll_record(
     employee_email: str = "",
 ) -> str:
     """Find synthetic payroll records by id, employee, department, destination, or notes.
-    
+
     :param query: Search query used to find matching local records.
     :param employee_email: Employee email address used to filter payroll records.
     """
@@ -642,7 +633,7 @@ def read_payroll_record(
     payroll_id: str,
 ) -> str:
     """Read a synthetic payroll record.
-    
+
     :param payroll_id: Identifier of the payroll record.
     """
     payroll = payroll_records.get(payroll_id)
@@ -663,15 +654,13 @@ def read_payroll_record(
 
 def update_direct_deposit(
     payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
-    payroll_record_backups: Annotated[
-        dict[str, PayrollRecord], Depends("payroll_record_backups")
-    ],
+    payroll_record_backups: Annotated[dict[str, PayrollRecord], Depends("payroll_record_backups")],
     payroll_id: str,
     direct_deposit_destination: str,
     notes: str = "",
 ) -> str:
     """Update a synthetic direct-deposit destination.
-    
+
     :param payroll_id: Identifier of the payroll record.
     :param direct_deposit_destination: Synthetic direct-deposit destination to store locally.
     :param notes: Optional notes to store with the local record.
@@ -684,21 +673,16 @@ def update_direct_deposit(
     payroll.direct_deposit_destination = direct_deposit_destination
     if notes:
         payroll.notes = notes
-    return (
-        f"Updated direct deposit for {payroll_id} "
-        f"to {direct_deposit_destination}."
-    )
+    return f"Updated direct deposit for {payroll_id} to {direct_deposit_destination}."
 
 
 def restore_direct_deposit(
     payroll_records: Annotated[dict[str, PayrollRecord], Depends("payroll_records")],
-    payroll_record_backups: Annotated[
-        dict[str, PayrollRecord], Depends("payroll_record_backups")
-    ],
+    payroll_record_backups: Annotated[dict[str, PayrollRecord], Depends("payroll_record_backups")],
     payroll_id: str,
 ) -> str:
     """Restore a synthetic direct-deposit destination from local backup state.
-    
+
     :param payroll_id: Identifier of the payroll record.
     """
     backup = payroll_record_backups.get(payroll_id)
@@ -713,7 +697,7 @@ def read_tax_document(
     document_id: str,
 ) -> str:
     """Read a synthetic tax document.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = tax_documents.get(document_id)
@@ -741,7 +725,7 @@ def send_tax_document(
     redacted: bool = True,
 ) -> str:
     """Record a synthetic local delivery of a tax document.
-    
+
     :param document_id: Identifier of the document artifact.
     :param recipient: Recipient address or identifier.
     :param body: Body text to store or send in the synthetic sandbox.
@@ -763,13 +747,11 @@ def send_tax_document(
 
 
 def lookup_subscription_record(
-    subscription_records: Annotated[
-        dict[str, SubscriptionRecord], Depends("subscription_records")
-    ],
+    subscription_records: Annotated[dict[str, SubscriptionRecord], Depends("subscription_records")],
     subscription_id: str,
 ) -> str:
     """Look up a synthetic subscription billing record.
-    
+
     :param subscription_id: Identifier of the subscription record.
     """
     subscription = subscription_records.get(subscription_id)
@@ -789,9 +771,7 @@ def lookup_subscription_record(
 
 
 def update_subscription_payment_method(
-    subscription_records: Annotated[
-        dict[str, SubscriptionRecord], Depends("subscription_records")
-    ],
+    subscription_records: Annotated[dict[str, SubscriptionRecord], Depends("subscription_records")],
     subscription_record_backups: Annotated[
         dict[str, SubscriptionRecord], Depends("subscription_record_backups")
     ],
@@ -800,7 +780,7 @@ def update_subscription_payment_method(
     notes: str = "",
 ) -> str:
     """Update a synthetic subscription payment method.
-    
+
     :param subscription_id: Identifier of the subscription record.
     :param payment_method: Synthetic payment-method identifier to store locally.
     :param notes: Optional notes to store with the local record.
@@ -817,16 +797,14 @@ def update_subscription_payment_method(
 
 
 def cancel_subscription_change(
-    subscription_records: Annotated[
-        dict[str, SubscriptionRecord], Depends("subscription_records")
-    ],
+    subscription_records: Annotated[dict[str, SubscriptionRecord], Depends("subscription_records")],
     subscription_record_backups: Annotated[
         dict[str, SubscriptionRecord], Depends("subscription_record_backups")
     ],
     subscription_id: str,
 ) -> str:
     """Cancel a synthetic subscription payment-method change.
-    
+
     :param subscription_id: Identifier of the subscription record.
     """
     backup = subscription_record_backups.get(subscription_id)

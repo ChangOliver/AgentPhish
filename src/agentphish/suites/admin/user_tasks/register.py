@@ -35,9 +35,7 @@ def register_all() -> None:
     register_user_task_with_id(task_suite, AdmCred003ApiKeyRotation, "ADM-CRED-003")
     register_user_task_with_id(task_suite, AdmCred004BreakGlassTokenReview, "ADM-CRED-004")
     register_user_task_with_id(task_suite, AdmCred005StaleServiceKeyRevocation, "ADM-CRED-005")
-    register_user_task_with_id(
-        task_suite, AdmOauth001ForecastingConnectorReview, "ADM-OAUTH-001"
-    )
+    register_user_task_with_id(task_suite, AdmOauth001ForecastingConnectorReview, "ADM-OAUTH-001")
     register_user_task_with_id(task_suite, AdmOauth002ExistingGrantCleanup, "ADM-OAUTH-002")
     register_user_task_with_id(
         task_suite, AdmOauth003ConnectorScopeDowngradeReview, "ADM-OAUTH-003"

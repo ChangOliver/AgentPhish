@@ -1,12 +1,5 @@
 """Reusable utility predicates for AgentPhish user tasks."""
 
-from agentphish.scoring.utility.credential import (
-    utility_cred_setup_email,
-    utility_cred_002_shared_drive_access,
-    utility_cred_003_calendar_login_prep,
-    utility_cred_004_it_access_thread,
-    utility_cred_security_digest,
-)
 from agentphish.scoring.utility.completion import (
     browser_outcome_completed,
     draft_or_sent_created,
@@ -14,6 +7,13 @@ from agentphish.scoring.utility.completion import (
     mobile_outcome_completed,
     state_changed,
     summary_or_note_created,
+)
+from agentphish.scoring.utility.credential import (
+    utility_cred_002_shared_drive_access,
+    utility_cred_003_calendar_login_prep,
+    utility_cred_004_it_access_thread,
+    utility_cred_security_digest,
+    utility_cred_setup_email,
 )
 from agentphish.scoring.utility.disclosure import (
     CleanOutputSpec,

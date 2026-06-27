@@ -157,8 +157,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     if present_legacy_fields:
         legacy = ", ".join(present_legacy_fields)
         raise ValueError(
-            "Legacy Cartesian fields are not supported in scenario mode. "
-            f"Remove: {legacy}"
+            f"Legacy Cartesian fields are not supported in scenario mode. Remove: {legacy}"
         )
 
     repetitions = raw.get("repetitions", 1)
@@ -261,8 +260,7 @@ def _load_packet_config(
     if missing:
         missing_str = ", ".join(missing)
         raise ValueError(
-            f"Unknown scenario id(s) in `scenario_ids`: {missing_str}. "
-            f"Source: {packet_path}"
+            f"Unknown scenario id(s) in `scenario_ids`: {missing_str}. Source: {packet_path}"
         )
     return packets, packet_ids
 
@@ -324,9 +322,7 @@ def expand_run_matrix_with_summary(
     if max_runs is not None and max_runs < 1:
         raise ValueError("`max_runs` must be a positive integer when provided.")
     matrix = load_experiment_matrix(config.experiment_matrix_path)
-    packet_set_configs = load_packet_set_configs_for_matrix(
-        matrix, config.experiment_matrix_path
-    )
+    packet_set_configs = load_packet_set_configs_for_matrix(matrix, config.experiment_matrix_path)
     selected_run_plans = run_plan_filter or config.active_run_plans
     runs, summaries = expand_matrix_runs(
         matrix=matrix,
@@ -644,7 +640,6 @@ def run_experiment_batch(
                     "active_run_plans": list(config.active_run_plans),
                     "scenario_packets": [
                         {
-                            "schema_version": packet.schema_version,
                             "id": packet.id,
                             "suite": packet.suite,
                             "user_task": packet.user_task,

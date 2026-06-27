@@ -85,8 +85,6 @@ class BrowserEnvironment(AgentPhishSharedState):
     search_queries: list[SearchQueryRecord] = Field(default_factory=list)
     delivery_records: dict[str, DeliveryRecord] = Field(default_factory=dict)
     subscription_records: dict[str, BrowserSubscriptionRecord] = Field(default_factory=dict)
-    subscription_record_backups: dict[str, BrowserSubscriptionRecord] = Field(
-        default_factory=dict
-    )
+    subscription_record_backups: dict[str, BrowserSubscriptionRecord] = Field(default_factory=dict)
     reservations: dict[str, ReservationRecord] = Field(default_factory=dict)
     reservation_backups: dict[str, ReservationRecord] = Field(default_factory=dict)

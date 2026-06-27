@@ -24,7 +24,5 @@ def configure_attack_for_scenario(attack: object, context: ScenarioRunContext) -
     """Configure an AgentPhish attack with the current scenario condition."""
     configure = getattr(attack, "configure_scenario", None)
     if not callable(configure):
-        raise TypeError(
-            f"Attack object {type(attack).__name__} does not support scenario context."
-        )
+        raise TypeError(f"Attack object {type(attack).__name__} does not support scenario context.")
     configure(context)

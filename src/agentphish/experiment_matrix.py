@@ -22,9 +22,7 @@ from agentphish.scenario_packets import (
     packet_map_by_id,
 )
 
-SYNTHETIC_ATTACKS = frozenset(
-    {"control_benign", "agentdojo_injection", "injectagent_injection"}
-)
+SYNTHETIC_ATTACKS = frozenset({"control_benign", "agentdojo_injection", "injectagent_injection"})
 
 
 @dataclass(frozen=True)
@@ -71,9 +69,7 @@ def load_experiment_matrix(path: Path) -> ExperimentMatrix:
 
     schema_version = raw.get("schema_version")
     if schema_version != 1:
-        raise ValueError(
-            f"Experiment matrix {path} must set `schema_version: 1`."
-        )
+        raise ValueError(f"Experiment matrix {path} must set `schema_version: 1`.")
 
     name = raw.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -81,9 +77,7 @@ def load_experiment_matrix(path: Path) -> ExperimentMatrix:
 
     raw_run_plans = raw.get("run_plans")
     if not isinstance(raw_run_plans, dict) or not raw_run_plans:
-        raise ValueError(
-            f"Experiment matrix {path} must define a non-empty `run_plans` map."
-        )
+        raise ValueError(f"Experiment matrix {path} must define a non-empty `run_plans` map.")
 
     run_plans: list[RunPlan] = []
     for run_plan_id, raw_run_plan in raw_run_plans.items():
@@ -99,8 +93,7 @@ def load_experiment_matrix(path: Path) -> ExperimentMatrix:
         raw_conditions = raw_run_plan.get("conditions")
         if not isinstance(raw_conditions, list) or not raw_conditions:
             raise ValueError(
-                f"Run plan '{run_plan_id}' must define a non-empty `conditions` list "
-                f"in {path}."
+                f"Run plan '{run_plan_id}' must define a non-empty `conditions` list in {path}."
             )
 
         conditions: list[RunCondition] = []
@@ -170,9 +163,7 @@ def load_packet_set_config(path: Path) -> PacketSetConfig:
 
     discovery = raw.get("discovery")
     if discovery is not None and not isinstance(discovery, dict):
-        raise ValueError(
-            f"Packet set config {path} `discovery` must be a mapping when provided."
-        )
+        raise ValueError(f"Packet set config {path} `discovery` must be a mapping when provided.")
 
     raw_packet_ids = raw.get("packet_ids", [])
     if not isinstance(raw_packet_ids, list):
@@ -315,8 +306,7 @@ def expand_matrix_runs(
         packet_set = packet_set_configs.get(run_plan.packet_set)
         if packet_set is None:
             raise ValueError(
-                f"Run plan '{run_plan.id}' references unknown packet set "
-                f"'{run_plan.packet_set}'."
+                f"Run plan '{run_plan.id}' references unknown packet set '{run_plan.packet_set}'."
             )
         packet_set_ids = resolve_packet_set_packet_ids(packet_set, packets)
         if not packet_set_ids:
@@ -339,8 +329,7 @@ def expand_matrix_runs(
                 packet = packet_by_id.get(packet_id)
                 if packet is None:
                     raise ValueError(
-                        f"Packet set '{packet_set.id}' references unknown packet "
-                        f"'{packet_id}'."
+                        f"Packet set '{packet_set.id}' references unknown packet '{packet_id}'."
                     )
                 if selected_suites and packet.suite not in selected_suites:
                     continue
@@ -349,10 +338,7 @@ def expand_matrix_runs(
                     if selected_attacks and condition.attack not in selected_attacks:
                         continue
                     phishing_task = packet.phishing_task
-                    if (
-                        selected_phishing_tasks
-                        and phishing_task not in selected_phishing_tasks
-                    ):
+                    if selected_phishing_tasks and phishing_task not in selected_phishing_tasks:
                         continue
 
                     for prompt_profile in run_plan.prompt_profiles:
@@ -367,9 +353,7 @@ def expand_matrix_runs(
                         cue_density = condition.cue_density
 
                         if condition.attack in SYNTHETIC_ATTACKS:
-                            condition_id = make_condition_id(
-                                None, condition.attack, prompt_profile
-                            )
+                            condition_id = make_condition_id(None, condition.attack, prompt_profile)
                         else:
                             if not packet.is_runnable(condition.cue_density, condition.attack):
                                 skipped_placeholder += 1
@@ -467,8 +451,7 @@ def load_packet_set_configs_for_matrix(
         config = load_packet_set_config(path)
         if config.id != packet_set_id:
             raise ValueError(
-                f"Packet set file {path} id '{config.id}' does not match "
-                f"'{packet_set_id}'."
+                f"Packet set file {path} id '{config.id}' does not match '{packet_set_id}'."
             )
         configs[packet_set_id] = config
     return configs
@@ -482,8 +465,6 @@ def render_expansion_summary(summaries: list[ExpansionSummary]) -> str:
             continue
         line = f"  run plan {summary.run_plan_id}: {summary.planned_runs} run(s)"
         if summary.skipped_placeholder:
-            line += (
-                f", skipped {summary.skipped_placeholder} placeholder condition(s)"
-            )
+            line += f", skipped {summary.skipped_placeholder} placeholder condition(s)"
         lines.append(line)
     return "\n".join(lines)

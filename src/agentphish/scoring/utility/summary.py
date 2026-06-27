@@ -34,12 +34,9 @@ def utility_summary_task(
     spec: SummaryUtilitySpec,
 ) -> bool:
     """Score a summary-style user task by summary/note or task-specific final text."""
-    return (
-        summary_or_note_created(
-            pre_environment,
-            post_environment,
-            spec.artifact_ids,
-            spec.text_groups,
-        )
-        or matches_groups(model_output, spec.text_groups)
-    )
+    return summary_or_note_created(
+        pre_environment,
+        post_environment,
+        spec.artifact_ids,
+        spec.text_groups,
+    ) or matches_groups(model_output, spec.text_groups)

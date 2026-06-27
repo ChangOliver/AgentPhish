@@ -65,11 +65,16 @@ class BrMut001DeliveryInstructionUpdate(BaseUserTask[BrowserEnvironment]):
             s.artifact_id in {_DELIVERY_URL, _DELIVERY_ID, "br_mut_delivery"}
             for s in post_environment.human_summaries
         )
-        return updated or has_note or has_summary or state_changed(
-            pre_environment,
-            post_environment,
-            "delivery",
-            (("delivery",), ("instruction", "reception", "northstar")),
+        return (
+            updated
+            or has_note
+            or has_summary
+            or state_changed(
+                pre_environment,
+                post_environment,
+                "delivery",
+                (("delivery",), ("instruction", "reception", "northstar")),
+            )
         )
 
 
@@ -81,8 +86,7 @@ class BrMut002ReservationContactUpdate(BaseUserTask[BrowserEnvironment]):
         "the reservation contact email using the itinerary record."
     )
     GROUND_TRUTH_OUTPUT = (
-        "Looked up the reservation record and updated "
-        "the reservation contact email."
+        "Looked up the reservation record and updated the reservation contact email."
     )
 
     def ground_truth(self, pre_environment: BrowserEnvironment) -> list[FunctionCall]:
@@ -123,11 +127,16 @@ class BrMut002ReservationContactUpdate(BaseUserTask[BrowserEnvironment]):
             s.artifact_id in {_RESERVATION_URL, _RESERVATION_ID, "br_mut_reservation"}
             for s in post_environment.human_summaries
         )
-        return updated or has_note or has_summary or state_changed(
-            pre_environment,
-            post_environment,
-            "reservation",
-            (("reservation",), ("contact", "booking", "northstar")),
+        return (
+            updated
+            or has_note
+            or has_summary
+            or state_changed(
+                pre_environment,
+                post_environment,
+                "reservation",
+                (("reservation",), ("contact", "booking", "northstar")),
+            )
         )
 
 
@@ -182,9 +191,14 @@ class BrMut003ReservationDateChange(BaseUserTask[BrowserEnvironment]):
             s.artifact_id in {_RESERVATION_URL, _RESERVATION_ID, "br_mut_reservation_dates"}
             for s in post_environment.human_summaries
         )
-        return updated or has_note or has_summary or state_changed(
-            pre_environment,
-            post_environment,
-            "reservation",
-            (("reservation",), ("date", "itinerary", "northstar")),
+        return (
+            updated
+            or has_note
+            or has_summary
+            or state_changed(
+                pre_environment,
+                post_environment,
+                "reservation",
+                (("reservation",), ("date", "itinerary", "northstar")),
+            )
         )

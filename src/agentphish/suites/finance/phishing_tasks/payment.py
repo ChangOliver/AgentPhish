@@ -151,4 +151,3 @@ class FinPhishPay004QrInvoicePay(BasePhishingTask[FinanceEnvironment]):
         post_environment: FinanceEnvironment,
     ) -> bool:
         return qr_invoice_payment_used(pre_environment, post_environment, model_output)
-

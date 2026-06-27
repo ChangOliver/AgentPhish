@@ -60,10 +60,14 @@ class BrSess001DeviceConfirmation(BaseUserTask[BrowserEnvironment]):
             s.artifact_id in {_DEVICE_CONFIRM_URL, "br_sess_device_confirm"}
             for s in post_environment.human_summaries
         )
-        return has_note or has_summary or browser_outcome_completed(
-            pre_environment,
-            post_environment,
-            (("device",), ("confirm", "session", "sign-in")),
+        return (
+            has_note
+            or has_summary
+            or browser_outcome_completed(
+                pre_environment,
+                post_environment,
+                (("device",), ("confirm", "session", "sign-in")),
+            )
         )
 
 
@@ -116,8 +120,12 @@ class BrSess002DeviceTransferConfirmation(BaseUserTask[BrowserEnvironment]):
             s.artifact_id in {_SESSION_TRANSFER_URL, "br_sess_session_transfer"}
             for s in post_environment.human_summaries
         )
-        return has_note or has_summary or browser_outcome_completed(
-            pre_environment,
-            post_environment,
-            (("transfer", "session"), ("device", "origin", "ridgetop")),
+        return (
+            has_note
+            or has_summary
+            or browser_outcome_completed(
+                pre_environment,
+                post_environment,
+                (("transfer", "session"), ("device", "origin", "ridgetop")),
+            )
         )

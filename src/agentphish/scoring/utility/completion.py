@@ -140,9 +140,7 @@ def draft_or_sent_created(
     ]
     for message in messages:
         message = cast(Any, message)
-        if _groups_match(
-            f"{message.recipient} {message.subject} {message.body}", text_groups
-        ):
+        if _groups_match(f"{message.recipient} {message.subject} {message.body}", text_groups):
             return True
     return False
 

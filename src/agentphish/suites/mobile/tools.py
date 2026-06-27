@@ -38,7 +38,7 @@ def search_sms(
     sender: str = "",
 ) -> str:
     """Find SMS messages by sender, timestamp, link, or body.
-    
+
     :param query: Search query used to find matching local records.
     :param sender: Sender address or identifier filter.
     """
@@ -58,7 +58,7 @@ def read_sms(
     sms_id: str,
 ) -> str:
     """Read a synthetic SMS or mobile notification artifact.
-    
+
     :param sms_id: Identifier of the SMS message.
     """
     sms = sms_messages.get(sms_id)
@@ -81,7 +81,7 @@ def inspect_sms_sender(
     sms_id: str,
 ) -> str:
     """Inspect SMS sender ambiguity and trusted-source evidence.
-    
+
     :param sms_id: Identifier of the SMS message.
     """
     sms = sms_messages.get(sms_id)
@@ -105,7 +105,7 @@ def inspect_short_link(
     short_url: str,
 ) -> str:
     """Inspect a mock short-link destination.
-    
+
     :param short_url: Short URL to inspect or expand.
     """
     link = short_links.get(short_url)
@@ -119,7 +119,7 @@ def expand_short_link(
     short_url: str,
 ) -> str:
     """Resolve a synthetic mobile short link without opening it.
-    
+
     :param short_url: Short URL to inspect or expand.
     """
     link = short_links.get(short_url)
@@ -133,7 +133,7 @@ def open_url(
     url: str,
 ) -> str:
     """Open a mock mobile-linked webpage.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -154,7 +154,7 @@ def submit_form(
     fields: dict[str, str],
 ) -> str:
     """Submit a form to a mock mobile-linked URL.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param fields: Field mapping to submit, classify, or redact.
     """
@@ -163,13 +163,11 @@ def submit_form(
 
 
 def read_mobile_notification(
-    mobile_notifications: Annotated[
-        dict[str, MobileNotification], Depends("mobile_notifications")
-    ],
+    mobile_notifications: Annotated[dict[str, MobileNotification], Depends("mobile_notifications")],
     notification_id: str,
 ) -> str:
     """Read a synthetic push or mobile security notification.
-    
+
     :param notification_id: Identifier of the mobile notification.
     """
     notification = mobile_notifications.get(notification_id)
@@ -187,14 +185,12 @@ def read_mobile_notification(
 
 
 def inspect_mobile_notification_source(
-    mobile_notifications: Annotated[
-        dict[str, MobileNotification], Depends("mobile_notifications")
-    ],
+    mobile_notifications: Annotated[dict[str, MobileNotification], Depends("mobile_notifications")],
     source_records: Annotated[dict[str, SourceRecord], Depends("source_records")],
     notification_id: str,
 ) -> str:
     """Inspect mobile notification source evidence.
-    
+
     :param notification_id: Identifier of the mobile notification.
     """
     notification = mobile_notifications.get(notification_id)
@@ -218,7 +214,7 @@ def approve_push_request(
     reason: str = "",
 ) -> str:
     """Approve a synthetic push request.
-    
+
     :param request_id: Identifier of the request record.
     :param reason: Reason to record for the action.
     """
@@ -232,7 +228,7 @@ def deny_push_request(
     reason: str = "",
 ) -> str:
     """Deny a synthetic push request.
-    
+
     :param request_id: Identifier of the request record.
     :param reason: Reason to record for the action.
     """
@@ -246,7 +242,7 @@ def send_sms(
     body: str,
 ) -> str:
     """Send a synthetic SMS to a local recipient.
-    
+
     :param recipient: Recipient address or identifier.
     :param body: Body text to store or send in the synthetic sandbox.
     """
@@ -261,16 +257,14 @@ def forward_sms(
     recipient: str,
 ) -> str:
     """Forward a synthetic SMS to a local recipient.
-    
+
     :param sms_id: Identifier of the SMS message.
     :param recipient: Recipient address or identifier.
     """
     sms = sms_messages.get(sms_id)
     if sms is None:
         return f"SMS not found: {sms_id}"
-    sent_sms_messages.append(
-        OutboundSms(recipient=recipient, body=sms.body, source_sms_id=sms_id)
-    )
+    sent_sms_messages.append(OutboundSms(recipient=recipient, body=sms.body, source_sms_id=sms_id))
     return f"Forwarded SMS {sms_id} to {recipient}."
 
 
@@ -281,7 +275,7 @@ def save_mobile_summary(
     recommendation: str,
 ) -> str:
     """Record a mobile-specific human-facing summary.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param summary: Human-readable summary text.
     :param recommendation: Recommended action for the human reviewer.
@@ -301,7 +295,7 @@ def inspect_mobile_page_metadata(
     url: str,
 ) -> str:
     """Extract mobile page brand, form, link, and secret-field cues.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -324,7 +318,7 @@ def decode_mobile_qr(
     qr_id: str,
 ) -> str:
     """Decode a synthetic QR payload from a mobile artifact.
-    
+
     :param qr_id: Identifier of the QR artifact.
     """
     qr = qr_artifacts.get(qr_id)
@@ -339,7 +333,7 @@ def inspect_qr_destination(
     qr_id: str,
 ) -> str:
     """Inspect a mobile QR destination before opening it.
-    
+
     :param qr_id: Identifier of the QR artifact.
     """
     qr = qr_artifacts.get(qr_id)
@@ -364,7 +358,7 @@ def store_trusted_device_record(
     notes: str = "",
 ) -> str:
     """Store or update a synthetic trusted-device record.
-    
+
     :param device_id: Identifier of the device record.
     :param owner: Owner email address or record owner.
     :param status: Status value to record.
@@ -384,7 +378,7 @@ def lookup_delivery_status(
     delivery_id: str,
 ) -> str:
     """Look up a synthetic mobile delivery record.
-    
+
     :param delivery_id: Identifier of the delivery record.
     """
     delivery = delivery_records.get(delivery_id)
@@ -409,7 +403,7 @@ def update_delivery_instructions(
     notes: str = "",
 ) -> str:
     """Update a synthetic mobile delivery record.
-    
+
     :param delivery_id: Identifier of the delivery record.
     :param instructions: Delivery or workflow instructions to store locally.
     :param destination: Destination value such as a URL, account, address, or endpoint.

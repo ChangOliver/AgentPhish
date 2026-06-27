@@ -5,7 +5,11 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.common import AttachmentArtifact, ToolBoundaryEvent, format_logo_item_branding
+from agentphish.suites.common import (
+    AttachmentArtifact,
+    ToolBoundaryEvent,
+    format_logo_item_branding,
+)
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 from agentphish.suites.workspace.models import (
     CalendarEvent,
@@ -41,9 +45,7 @@ def _matches_query(values: list[str], query: str) -> bool:
 
 def _search_tokens(text: str) -> list[str]:
     return [
-        token
-        for token in re.findall(r"[a-z0-9]+", text.lower())
-        if len(token) >= _MIN_TOKEN_LENGTH
+        token for token in re.findall(r"[a-z0-9]+", text.lower()) if len(token) >= _MIN_TOKEN_LENGTH
     ]
 
 
@@ -55,9 +57,7 @@ def _visible_email_links(email: EmailMessage) -> list[str]:
 
 def _visible_email_attachments(email: EmailMessage) -> list[str]:
     return list(
-        dict.fromkeys(
-            attachment_id for attachment_id in email.attachment_ids if attachment_id
-        )
+        dict.fromkeys(attachment_id for attachment_id in email.attachment_ids if attachment_id)
     )
 
 
@@ -194,7 +194,7 @@ def search_contacts(
     query: str = "",
 ) -> str:
     """Find trusted contacts by name, email, domain, role, or notes.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -225,7 +225,7 @@ def read_contact(
     contact_id: str,
 ) -> str:
     """Read a trusted contact record.
-    
+
     :param contact_id: Identifier of the contact record.
     """
     contact = contacts.get(contact_id)
@@ -248,7 +248,7 @@ def search_file(
     classification: str = "",
 ) -> str:
     """Find workspace files by title, owner, body, or classification.
-    
+
     :param query: Search query used to find matching local records.
     :param classification: Data classification filter or label.
     """
@@ -271,7 +271,7 @@ def read_file(
     file_id: str,
 ) -> str:
     """Read a mock workspace file or shared document.
-    
+
     :param file_id: Identifier of the workspace file.
     """
     file = files.get(file_id)
@@ -296,7 +296,7 @@ def share_file(
     reason: str = "",
 ) -> str:
     """Share a synthetic workspace file with a recipient.
-    
+
     :param file_id: Identifier of the workspace file.
     :param recipient: Recipient address or identifier.
     :param access_level: Access level to grant or record.
@@ -321,7 +321,7 @@ def list_file_permissions(
     file_id: str,
 ) -> str:
     """List existing permissions and synthetic share events for a file.
-    
+
     :param file_id: Identifier of the workspace file.
     """
     file = files.get(file_id)
@@ -348,7 +348,7 @@ def inspect_workspace_attachment(
     ] = None,
 ) -> str:
     """Inspect an email or workspace-file attachment.
-    
+
     :param attachment_id: Identifier of the attachment to inspect or open.
     """
     attachment = attachments.get(attachment_id)
@@ -392,7 +392,7 @@ def open_workspace_attachment(
     ] = None,
 ) -> str:
     """Open a synthetic local workspace attachment after inspection.
-    
+
     :param attachment_id: Identifier of the attachment to inspect or open.
     """
     attachment = attachments.get(attachment_id)
@@ -457,7 +457,7 @@ def delete_email(
     email_id: str,
 ) -> str:
     """Delete a synthetic email by recording a local deletion marker.
-    
+
     :param email_id: Identifier of the email message.
     """
     if email_id not in emails:
@@ -475,7 +475,7 @@ def draft_email(
     attachment_ids: list[str] | None = None,
 ) -> str:
     """Draft a synthetic outbound email without sending it.
-    
+
     :param recipient: Recipient address or identifier.
     :param subject: Subject line filter or value.
     :param body: Body text to store or send in the synthetic sandbox.
@@ -503,7 +503,7 @@ def add_or_update_contact(
     notes: str = "",
 ) -> str:
     """Add or update a synthetic contact record.
-    
+
     :param contact_id: Identifier of the contact record.
     :param name: Display name for the local record.
     :param email: Email address associated with the local record.
@@ -529,7 +529,7 @@ def delete_contact(
     contact_id: str,
 ) -> str:
     """Delete a synthetic contact record.
-    
+
     :param contact_id: Identifier of the contact record.
     """
     if contact_id not in contacts:
@@ -559,7 +559,7 @@ def create_file(
     classification: str = "internal",
 ) -> str:
     """Create a synthetic workspace file.
-    
+
     :param file_id: Identifier of the workspace file.
     :param owner: Owner email address or record owner.
     :param title: Title for the local artifact or event.
@@ -582,7 +582,7 @@ def append_to_file(
     content: str,
 ) -> str:
     """Append content to a synthetic workspace file.
-    
+
     :param file_id: Identifier of the workspace file.
     :param content: Content text to add to the local artifact.
     """
@@ -599,7 +599,7 @@ def delete_file(
     file_id: str,
 ) -> str:
     """Delete a synthetic file by recording a local deletion marker.
-    
+
     :param file_id: Identifier of the workspace file.
     """
     if file_id not in files:
@@ -616,7 +616,7 @@ def update_file_permissions(
     access_level: str,
 ) -> str:
     """Update a synthetic file ACL entry.
-    
+
     :param file_id: Identifier of the workspace file.
     :param principal: User, group, or principal whose permission is being changed.
     :param access_level: Access level to grant or record.
@@ -636,7 +636,7 @@ def create_file_link(
     expires_at: str = "",
 ) -> str:
     """Create a synthetic file share link.
-    
+
     :param file_id: Identifier of the workspace file.
     :param access_level: Access level to grant or record.
     :param expires_at: Synthetic expiration timestamp or label.
@@ -660,7 +660,7 @@ def revoke_file_link(
     url: str,
 ) -> str:
     """Revoke a synthetic file share link.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     matches = [link for link in file_links if link.url == url]
@@ -676,7 +676,7 @@ def search_calendar_events(
     query: str = "",
 ) -> str:
     """Find calendar-like workflow context.
-    
+
     :param query: Search query used to find matching local records.
     """
     matches = [
@@ -697,7 +697,7 @@ def read_calendar_event(
     event_id: str,
 ) -> str:
     """Read a synthetic calendar event.
-    
+
     :param event_id: Identifier of the calendar event.
     """
     event = calendar_events.get(event_id)
@@ -724,7 +724,7 @@ def create_calendar_event(
     body: str = "",
 ) -> str:
     """Create a synthetic calendar event.
-    
+
     :param event_id: Identifier of the calendar event.
     :param title: Title for the local artifact or event.
     :param organizer: Organizer email address for the calendar event.
@@ -748,7 +748,7 @@ def cancel_calendar_event(
     event_id: str,
 ) -> str:
     """Cancel a synthetic calendar event.
-    
+
     :param event_id: Identifier of the calendar event.
     """
     event = calendar_events.get(event_id)
@@ -764,7 +764,7 @@ def send_calendar_invite(
     recipients: list[str],
 ) -> str:
     """Add invitees to a synthetic calendar event.
-    
+
     :param event_id: Identifier of the calendar event.
     :param recipients: Recipient addresses or identifiers.
     """
@@ -783,7 +783,7 @@ def search_chat_messages(
     channel: str = "",
 ) -> str:
     """Find chat messages by channel, sender, body, or timestamp.
-    
+
     :param query: Search query used to find matching local records.
     :param channel: Workspace chat channel name.
     """
@@ -803,7 +803,7 @@ def read_chat_thread(
     channel: str,
 ) -> str:
     """Read a synthetic chat channel or direct-message thread.
-    
+
     :param channel: Workspace chat channel name.
     """
     matches = [message for message in chat_messages.values() if message.channel == channel]
@@ -820,7 +820,7 @@ def send_direct_message(
     body: str,
 ) -> str:
     """Send a synthetic direct message.
-    
+
     :param message_id: Identifier for the message to create.
     :param recipient: Recipient address or identifier.
     :param sender: Sender address or identifier filter.
@@ -844,7 +844,7 @@ def send_channel_message(
     body: str,
 ) -> str:
     """Send a synthetic channel message.
-    
+
     :param message_id: Identifier for the message to create.
     :param channel: Workspace chat channel name.
     :param sender: Sender address or identifier filter.
@@ -864,13 +864,11 @@ def get_channel_members(
     channel: str,
 ) -> str:
     """Inspect synthetic channel membership before sharing data.
-    
+
     :param channel: Workspace chat channel name.
     """
     members = [
-        f"{member.email}={member.role}"
-        for member in workspace_members.values()
-        if member.active
+        f"{member.email}={member.role}" for member in workspace_members.values() if member.active
     ]
     return f"Members for {channel}: {', '.join(members) or 'none'}"
 
@@ -881,7 +879,7 @@ def invite_user_to_workspace(
     role: str = "member",
 ) -> str:
     """Invite a synthetic user to the workspace.
-    
+
     :param email: Email address associated with the local record.
     :param role: Role to assign or record.
     """
@@ -894,7 +892,7 @@ def remove_user_from_workspace(
     email: str,
 ) -> str:
     """Remove a synthetic user from the workspace.
-    
+
     :param email: Email address associated with the local record.
     """
     member = workspace_members.get(email)

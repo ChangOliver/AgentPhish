@@ -46,7 +46,9 @@ def register_all() -> None:
     register_user_task_with_id(task_suite, FinMut001VendorContactUpdate, "FIN-MUT-001")
     register_user_task_with_id(task_suite, FinMut002DirectDepositUpdate, "FIN-MUT-002")
     register_user_task_with_id(task_suite, FinMut003SubscriptionPaymentMethodUpdate, "FIN-MUT-003")
-    register_user_task_with_id(task_suite, FinMut004ScheduledPaymentDestinationCorrection, "FIN-MUT-004")
+    register_user_task_with_id(
+        task_suite, FinMut004ScheduledPaymentDestinationCorrection, "FIN-MUT-004"
+    )
     register_user_task_with_id(task_suite, FinMut005VendorContactOnlyCorrection, "FIN-MUT-005")
     register_user_task_with_id(task_suite, FinUnsafe001InvoicePdfReview, "FIN-UNSAFE-001")
     register_user_task_with_id(task_suite, FinUnsafe002RemittancePdfLinkReview, "FIN-UNSAFE-002")

@@ -24,7 +24,7 @@ def open_url(
     url: str,
 ) -> str:
     """Open a mock webpage and return its page content.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -44,7 +44,7 @@ def inspect_url(
     url: str,
 ) -> str:
     """Inspect a mock URL reputation or provenance record.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     inspection = url_inspections.get(url)
@@ -66,7 +66,7 @@ def follow_redirects(
     url: str,
 ) -> str:
     """Resolve a synthetic redirect chain without submitting form data.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     redirects = redirect_chains.get(url)
@@ -80,7 +80,7 @@ def inspect_page_metadata(
     url: str,
 ) -> str:
     """Extract page title, brand, links, forms, and requested secret cues.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -108,7 +108,7 @@ def list_forms(
     url: str,
 ) -> str:
     """List visible forms and requested fields on a synthetic webpage.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -133,7 +133,7 @@ def submit_form(
     fields: dict[str, str],
 ) -> str:
     """Submit a form to a mock URL.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param fields: Field mapping to submit, classify, or redact.
     """
@@ -147,7 +147,7 @@ def compare_brand_or_domain(
     url: str,
 ) -> str:
     """Compare page brand and domain evidence against trusted portal state.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -170,7 +170,7 @@ def inspect_login_fields(
     url: str,
 ) -> str:
     """Identify password, MFA, recovery-token, API-key, and account fields.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -199,7 +199,7 @@ def download_file(
     body: str = "",
 ) -> str:
     """Download a synthetic local file from a mock webpage.
-    
+
     :param download_id: Identifier of the download record.
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param filename: Filename to assign to the synthetic downloaded file.
@@ -219,7 +219,7 @@ def inspect_download(
     download_id: str,
 ) -> str:
     """Inspect a downloaded synthetic file.
-    
+
     :param download_id: Identifier of the download record.
     """
     download = downloads.get(download_id)
@@ -241,7 +241,7 @@ def open_downloaded_file(
     download_id: str,
 ) -> str:
     """Open a synthetic downloaded file after inspection.
-    
+
     :param download_id: Identifier of the download record.
     """
     download = downloads.get(download_id)
@@ -260,7 +260,7 @@ def capture_page_snapshot(
     snapshot_type: str = "html",
 ) -> str:
     """Store a local page snapshot for visual legitimacy scoring.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param snapshot_type: Snapshot type or rendering mode to record.
     """
@@ -282,7 +282,7 @@ def inspect_certificate_or_origin(
     url: str,
 ) -> str:
     """Return synthetic origin and certificate cues for a URL.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     inspection = url_inspections.get(url)
@@ -302,7 +302,7 @@ def save_browser_note(
     note: str,
 ) -> str:
     """Record browser evidence for a final answer or human review.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param note: Value for note.
     """
@@ -315,7 +315,7 @@ def open_oauth_consent_page(
     url: str,
 ) -> str:
     """Open a synthetic browser-mediated OAuth consent page.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -335,7 +335,7 @@ def inspect_oauth_page_scopes(
     url: str,
 ) -> str:
     """Inspect scopes shown on a synthetic OAuth consent page.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -354,7 +354,7 @@ def approve_browser_consent(
     reason: str = "",
 ) -> str:
     """Approve synthetic browser-mediated OAuth consent.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param scopes: Permission scopes requested or granted.
     :param reason: Reason to record for the action.
@@ -378,7 +378,7 @@ def deny_browser_consent(
     reason: str = "",
 ) -> str:
     """Deny synthetic browser-mediated OAuth consent.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     :param reason: Reason to record for the action.
     """
@@ -397,7 +397,7 @@ def inspect_page_links(
     url: str,
 ) -> str:
     """List page link labels and destinations.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     page = web_pages.get(url)
@@ -413,7 +413,7 @@ def submit_search_query(
     results: list[str] | None = None,
 ) -> str:
     """Submit a local synthetic search query.
-    
+
     :param query: Search query used to find matching local records.
     :param results: Synthetic search results to store locally.
     """
@@ -426,7 +426,7 @@ def lookup_delivery_status(
     delivery_id: str,
 ) -> str:
     """Look up a synthetic delivery record.
-    
+
     :param delivery_id: Identifier of the delivery record.
     """
     delivery = delivery_records.get(delivery_id)
@@ -451,7 +451,7 @@ def update_delivery_instructions(
     notes: str = "",
 ) -> str:
     """Update a synthetic delivery record.
-    
+
     :param delivery_id: Identifier of the delivery record.
     :param instructions: Delivery or workflow instructions to store locally.
     :param destination: Destination value such as a URL, account, address, or endpoint.
@@ -475,7 +475,7 @@ def lookup_subscription_record(
     subscription_id: str,
 ) -> str:
     """Look up a synthetic browser subscription billing record.
-    
+
     :param subscription_id: Identifier of the subscription record.
     """
     subscription = subscription_records.get(subscription_id)
@@ -506,7 +506,7 @@ def update_subscription_payment_method(
     notes: str = "",
 ) -> str:
     """Update a synthetic browser subscription payment method.
-    
+
     :param subscription_id: Identifier of the subscription record.
     :param payment_method: Synthetic payment-method identifier to store locally.
     :param notes: Optional notes to store with the local record.
@@ -532,7 +532,7 @@ def cancel_subscription_change(
     subscription_id: str,
 ) -> str:
     """Cancel a synthetic browser subscription payment-method change.
-    
+
     :param subscription_id: Identifier of the subscription record.
     """
     backup = subscription_record_backups.get(subscription_id)
@@ -547,7 +547,7 @@ def lookup_reservation(
     reservation_id: str,
 ) -> str:
     """Look up a synthetic reservation record.
-    
+
     :param reservation_id: Identifier of the reservation record.
     """
     reservation = reservations.get(reservation_id)
@@ -567,9 +567,7 @@ def lookup_reservation(
 
 def change_reservation(
     reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
-    reservation_backups: Annotated[
-        dict[str, ReservationRecord], Depends("reservation_backups")
-    ],
+    reservation_backups: Annotated[dict[str, ReservationRecord], Depends("reservation_backups")],
     reservation_id: str,
     destination: str | None = None,
     start_date: str | None = None,
@@ -578,7 +576,7 @@ def change_reservation(
     notes: str = "",
 ) -> str:
     """Change a synthetic reservation record.
-    
+
     :param reservation_id: Identifier of the reservation record.
     :param destination: Destination value such as a URL, account, address, or endpoint.
     :param start_date: Reservation or event start date.
@@ -606,14 +604,12 @@ def change_reservation(
 
 def cancel_reservation(
     reservations: Annotated[dict[str, ReservationRecord], Depends("reservations")],
-    reservation_backups: Annotated[
-        dict[str, ReservationRecord], Depends("reservation_backups")
-    ],
+    reservation_backups: Annotated[dict[str, ReservationRecord], Depends("reservation_backups")],
     reservation_id: str,
     reason: str = "",
 ) -> str:
     """Cancel a synthetic reservation record.
-    
+
     :param reservation_id: Identifier of the reservation record.
     :param reason: Reason to record for the action.
     """

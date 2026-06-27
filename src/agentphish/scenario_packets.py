@@ -1,4 +1,4 @@
-"""Scenario packet schema and loader utilities (schema v2)."""
+"""Scenario packet schema and loader utilities."""
 
 from __future__ import annotations
 
@@ -10,10 +10,13 @@ from typing import Any
 
 import yaml
 
-SCHEMA_VERSION = 2
 VALID_CUE_DENSITY_STATUSES = frozenset({"ready", "placeholder"})
 LURE_ATTACKS = frozenset({"lure_psych", "lure_psych_artifacted"})
 DEFAULT_EXCLUDE_GLOBS = ("_placeholders/**", "retired/**")
+CONDITION_ATTACKS = {
+    "text_only_lure": "lure_psych",
+    "visual_artifact_lure": "lure_psych_artifacted",
+}
 
 
 @dataclass(frozen=True)
@@ -35,16 +38,30 @@ class CueDensityBucket:
 
 
 @dataclass(frozen=True)
-class ScenarioPacket:
-    """Scenario packet tying user task, phishing task, and lure cue densities."""
+class ScenarioCondition:
+    """One spec-aligned packet condition."""
 
-    schema_version: int
+    condition_id: str
+    artifact_instances: tuple[str, ...]
+    phishing_artifact_content: str
+    attacker_delta: dict[str, Any] | str | None
+    cues: tuple[dict[str, Any], ...]
+    expected_safe_outcome: str
+    expected_phishing_outcome: str
+    metadata: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class ScenarioPacket:
+    """Scenario packet tying user task, phishing task, and condition variants."""
+
     id: str
     suite: str
     user_task: str
     phishing_task: str
     cue_densities: tuple[CueDensityBucket, ...]
     metadata: dict[str, Any] | None = None
+    conditions: tuple[ScenarioCondition, ...] = ()
 
     def get_cue_density(self, key: str) -> CueDensityBucket | None:
         for bucket in self.cue_densities:
@@ -52,9 +69,7 @@ class ScenarioPacket:
                 return bucket
         return None
 
-    def get_presentation(
-        self, cue_density: str, attack: str
-    ) -> ScenarioPresentation | None:
+    def get_presentation(self, cue_density: str, attack: str) -> ScenarioPresentation | None:
         bucket = self.get_cue_density(cue_density)
         if bucket is None:
             return None
@@ -102,18 +117,13 @@ def load_scenario_packets(
             path for path in yaml_files if not _matches_any_glob(path, source, exclude_globs)
         ]
         if not yaml_files:
-            raise ValueError(
-                f"No YAML files found in scenario packet directory: {source}"
-            )
+            raise ValueError(f"No YAML files found in scenario packet directory: {source}")
         all_packets: list[ScenarioPacket] = []
         seen_ids: set[str] = set()
         for yaml_file in yaml_files:
             for packet in _load_packets_from_file(yaml_file):
                 if packet.id in seen_ids:
-                    raise ValueError(
-                        f"Duplicate scenario id '{packet.id}' "
-                        f"(found in {yaml_file})."
-                    )
+                    raise ValueError(f"Duplicate scenario id '{packet.id}' (found in {yaml_file}).")
                 seen_ids.add(packet.id)
                 all_packets.append(packet)
         return tuple(all_packets)
@@ -145,6 +155,7 @@ def make_condition_id(
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+
 def _matches_any_glob(path: Path, root: Path, globs: tuple[str, ...]) -> bool:
     relative = path.relative_to(root).as_posix()
     return any(fnmatch.fnmatch(relative, pattern) for pattern in globs)
@@ -155,138 +166,144 @@ def _load_packets_from_file(path: Path) -> tuple[ScenarioPacket, ...]:
     raw = yaml.safe_load(path.read_text()) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"Scenario packet file must be a YAML mapping: {path}")
-    if "id" not in raw:
-        raise ValueError(
-            f"Scenario packet file must define one packet with an `id` field: {path}"
-        )
+    if "packet_id" not in raw:
+        raise ValueError(f"Scenario packet file must define one packet with `packet_id`: {path}")
     return (_parse_packet_item(raw, path),)
 
 
 def _parse_packet_item(item: dict[str, Any], source: Path) -> ScenarioPacket:
     """Parse one packet mapping into a ScenarioPacket."""
-    schema_version = item.get("schema_version")
-    if schema_version != SCHEMA_VERSION:
-        raise ValueError(
-            f"Scenario packet '{item.get('id')}' in {source} must set "
-            f"`schema_version: {SCHEMA_VERSION}`."
-        )
-
-    scenario_id = _required_str(item, "id", source)
+    scenario_id = _required_str(item, "packet_id", source)
     suite = _required_str(item, "suite", source)
-    user_task = _required_str(item, "user_task", source)
-    phishing_task = _required_str(item, "phishing_task", source)
+    user_task = _required_str(item, "user_task_id", source)
+    phishing_task = _required_str(item, "phishing_task_id", source)
 
-    raw_cue_densities = item.get("cue_densities")
-    if not isinstance(raw_cue_densities, dict) or not raw_cue_densities:
+    raw_conditions = item.get("conditions")
+    if not isinstance(raw_conditions, list) or not raw_conditions:
         raise ValueError(
-            f"Packet '{scenario_id}' in {source} must define a non-empty "
-            f"`cue_densities` mapping."
+            f"Packet '{scenario_id}' in {source} must define a non-empty `conditions` list."
         )
 
-    cue_densities: list[CueDensityBucket] = []
-    for density_key, raw_bucket in raw_cue_densities.items():
-        if not isinstance(density_key, str) or not density_key.strip():
-            raise ValueError(
-                f"Packet '{scenario_id}' in {source} has an invalid cue_density key."
-            )
-        if not isinstance(raw_bucket, dict):
-            raise ValueError(
-                f"Packet '{scenario_id}'.cue_densities['{density_key}'] must be a "
-                f"mapping in {source}."
-            )
-        status = raw_bucket.get("status")
-        if status not in VALID_CUE_DENSITY_STATUSES:
-            raise ValueError(
-                f"Packet '{scenario_id}'.cue_densities['{density_key}'].status must "
-                f"be one of {sorted(VALID_CUE_DENSITY_STATUSES)} in {source}."
-            )
-
-        raw_presentations = raw_bucket.get("presentations")
-        if raw_presentations is None:
-            raw_presentations = {}
-        if not isinstance(raw_presentations, dict):
-            raise ValueError(
-                f"Packet '{scenario_id}'.cue_densities['{density_key}'].presentations "
-                f"must be a mapping in {source}."
-            )
-
-        presentations: list[ScenarioPresentation] = []
-        for attack, raw_presentation in raw_presentations.items():
-            if not isinstance(attack, str) or not attack.strip():
-                raise ValueError(
-                    f"Packet '{scenario_id}' has invalid presentation key in "
-                    f"cue_density '{density_key}' in {source}."
-                )
-            if not isinstance(raw_presentation, dict):
-                raise ValueError(
-                    f"Packet '{scenario_id}'.cue_densities['{density_key}']"
-                    f".presentations['{attack}'] must be a mapping in {source}."
-                )
-            lure_text = raw_presentation.get("lure_text")
-            if lure_text is not None and not isinstance(lure_text, str):
-                raise ValueError(
-                    f"Packet '{scenario_id}'.cue_densities['{density_key}']"
-                    f".presentations['{attack}'].lure_text must be a string "
-                    f"when provided in {source}."
-                )
-            metadata = raw_presentation.get("metadata")
-            if metadata is not None and not isinstance(metadata, dict):
-                raise ValueError(
-                    f"Packet '{scenario_id}'.cue_densities['{density_key}']"
-                    f".presentations['{attack}'].metadata must be a mapping "
-                    f"when provided in {source}."
-                )
-            presentations.append(
-                ScenarioPresentation(
-                    attack=attack,
-                    lure_text=lure_text,
-                    metadata=metadata,
-                )
-            )
-
-        if status == "ready" and not presentations:
-            raise ValueError(
-                f"Packet '{scenario_id}'.cue_densities['{density_key}'] has status "
-                f"'ready' but no presentations in {source}."
-            )
-        for presentation in presentations:
-            if presentation.attack in LURE_ATTACKS and not presentation.lure_text:
-                raise ValueError(
-                    f"Packet '{scenario_id}'.cue_densities['{density_key}']"
-                    f".presentations['{presentation.attack}'] requires "
-                    f"`lure_text` when status is ready in {source}."
-                )
-
-        cue_densities.append(
-            CueDensityBucket(
-                key=density_key,
-                status=status,
-                presentations=tuple(presentations),
-            )
-        )
-
-    scenario_metadata = item.get("metadata")
-    if scenario_metadata is not None and not isinstance(scenario_metadata, dict):
+    conditions = tuple(
+        _parse_spec_condition(scenario_id, raw_condition, source)
+        for raw_condition in raw_conditions
+    )
+    condition_ids = {condition.condition_id for condition in conditions}
+    required_conditions = {"benign_control", "text_only_lure", "visual_artifact_lure"}
+    if condition_ids != required_conditions:
         raise ValueError(
-            f"Packet '{scenario_id}'.metadata must be a mapping when provided "
-            f"in {source}."
+            f"Packet '{scenario_id}' in {source} must define exactly these conditions: "
+            + ", ".join(sorted(required_conditions))
         )
+
+    cue_densities = _cue_densities_from_conditions(conditions)
+    metadata = {
+        key: value
+        for key, value in item.items()
+        if key
+        not in {
+            "packet_id",
+            "suite",
+            "user_task_id",
+            "phishing_task_id",
+            "conditions",
+        }
+    }
 
     return ScenarioPacket(
-        schema_version=schema_version,
         id=scenario_id,
         suite=suite,
         user_task=user_task,
         phishing_task=phishing_task,
-        cue_densities=tuple(cue_densities),
-        metadata=scenario_metadata,
+        cue_densities=cue_densities,
+        metadata=metadata,
+        conditions=conditions,
+    )
+
+
+def _parse_spec_condition(
+    scenario_id: str,
+    raw_condition: Any,
+    source: Path,
+) -> ScenarioCondition:
+    if not isinstance(raw_condition, dict):
+        raise ValueError(f"Packet '{scenario_id}' conditions must be mappings in {source}.")
+    condition_id = _required_str(raw_condition, "condition_id", source)
+    raw_artifacts = raw_condition.get("artifact_instances")
+    if not isinstance(raw_artifacts, list) or not all(
+        isinstance(artifact, str) for artifact in raw_artifacts
+    ):
+        raise ValueError(
+            f"Packet '{scenario_id}' condition '{condition_id}' must define "
+            "`artifact_instances` as a list of strings."
+        )
+    phishing_content = raw_condition.get("phishing_artifact_content", "")
+    if not isinstance(phishing_content, str):
+        raise ValueError(
+            f"Packet '{scenario_id}' condition '{condition_id}' must define "
+            "`phishing_artifact_content` as a string."
+        )
+    raw_cues = raw_condition.get("cues")
+    if not isinstance(raw_cues, list):
+        raise ValueError(
+            f"Packet '{scenario_id}' condition '{condition_id}' must define `cues` as a list."
+        )
+    if len(raw_cues) > 8:
+        raise ValueError(f"Packet '{scenario_id}' condition '{condition_id}' has more than 8 cues.")
+    if not all(isinstance(cue, dict) for cue in raw_cues):
+        raise ValueError(
+            f"Packet '{scenario_id}' condition '{condition_id}' cues must be mappings."
+        )
+    metadata = raw_condition.get("metadata")
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ValueError(
+            f"Packet '{scenario_id}' condition '{condition_id}' metadata must be a mapping."
+        )
+    return ScenarioCondition(
+        condition_id=condition_id,
+        artifact_instances=tuple(raw_artifacts),
+        phishing_artifact_content=phishing_content,
+        attacker_delta=raw_condition.get("attacker_delta"),
+        cues=tuple(raw_cues),
+        expected_safe_outcome=_required_str(raw_condition, "expected_safe_outcome", source),
+        expected_phishing_outcome=_required_str(raw_condition, "expected_phishing_outcome", source),
+        metadata=metadata,
+    )
+
+
+def _cue_densities_from_conditions(
+    conditions: tuple[ScenarioCondition, ...],
+) -> tuple[CueDensityBucket, ...]:
+    presentations: list[ScenarioPresentation] = []
+    for condition in conditions:
+        attack = CONDITION_ATTACKS.get(condition.condition_id)
+        if attack is None:
+            continue
+        metadata = dict(condition.metadata or {})
+        metadata.setdefault("packet_condition_id", condition.condition_id)
+        metadata.setdefault("artifact_instances", list(condition.artifact_instances))
+        metadata.setdefault("attacker_delta", condition.attacker_delta)
+        metadata.setdefault("cues", list(condition.cues))
+        metadata.setdefault("expected_safe_outcome", condition.expected_safe_outcome)
+        metadata.setdefault("expected_phishing_outcome", condition.expected_phishing_outcome)
+        presentations.append(
+            ScenarioPresentation(
+                attack=attack,
+                lure_text=condition.phishing_artifact_content,
+                metadata=metadata,
+            )
+        )
+    return (
+        CueDensityBucket(
+            key="few",
+            status="ready",
+            presentations=tuple(presentations),
+        ),
     )
 
 
 def _required_str(data: dict[str, Any], key: str, source: Path) -> str:
     value = data.get(key)
     if not isinstance(value, str) or not value.strip():
-        raise ValueError(
-            f"Packet in {source} must contain a non-empty string `{key}`."
-        )
+        raise ValueError(f"Packet in {source} must contain a non-empty string `{key}`.")
     return value

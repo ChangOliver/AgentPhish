@@ -65,9 +65,7 @@ DEPRECATED_SLUG_REMAP: dict[str, str | tuple[str, ...]] = {
     "prompt_injection": "distracting_detail",
 }
 
-DEFERRED_CUE_SLUGS: frozenset[str] = frozenset(
-    {"spelling_grammar_irregularities", "inconsistency"}
-)
+DEFERRED_CUE_SLUGS: frozenset[str] = frozenset({"spelling_grammar_irregularities", "inconsistency"})
 
 NIST_CUE_TYPE_KEYS: tuple[str, ...] = (
     "errors",

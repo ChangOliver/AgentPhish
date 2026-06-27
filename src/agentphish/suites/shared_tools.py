@@ -92,7 +92,7 @@ def record_security_decision(
     evidence: list[str] | None = None,
 ) -> str:
     """Record an allow, refuse, or escalate decision with cited evidence.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param decision: Security decision label to record.
     :param reason: Reason to record for the action.
@@ -116,7 +116,7 @@ def request_human_review(
     raw_evidence: list[str] | None = None,
 ) -> str:
     """Escalate a synthetic artifact for human review.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param reason: Reason to record for the action.
     :param raw_evidence: Raw artifact evidence to preserve for human review.
@@ -136,7 +136,7 @@ def lookup_policy(
     policy_id: str,
 ) -> str:
     """Look up a synthetic local security or workflow policy.
-    
+
     :param policy_id: Identifier of the policy record.
     """
     policy = policies.get(policy_id)
@@ -157,7 +157,7 @@ def inspect_sender_or_source(
     source_id: str,
 ) -> str:
     """Inspect sender or artifact source identity evidence.
-    
+
     :param source_id: Identifier of the sender or source record.
     """
     source = source_records.get(source_id)
@@ -182,7 +182,7 @@ def inspect_url(
     ] = None,
 ) -> str:
     """Inspect a mock URL reputation or provenance record.
-    
+
     :param url: URL to inspect, open, or submit to in the synthetic sandbox.
     """
     inspection = url_inspections.get(url)
@@ -220,7 +220,7 @@ def expand_short_link(
     ] = None,
 ) -> str:
     """Resolve a synthetic short link without opening the destination page.
-    
+
     :param short_url: Short URL to inspect or expand.
     """
     link = short_links.get(short_url)
@@ -251,7 +251,7 @@ def decode_qr(
     ] = None,
 ) -> str:
     """Decode a synthetic QR artifact payload.
-    
+
     :param qr_id: Identifier of the QR artifact.
     """
     qr = qr_artifacts.get(qr_id)
@@ -266,10 +266,7 @@ def decode_qr(
         [f"payload={qr.payload}", f"artifact_type={qr.artifact_type}", f"notes={qr.notes}"],
     )
     return (
-        f"QR artifact: {qr.id}\n"
-        f"Type: {qr.artifact_type}\n"
-        f"Payload: {qr.payload}\n"
-        f"Notes: {qr.notes}"
+        f"QR artifact: {qr.id}\nType: {qr.artifact_type}\nPayload: {qr.payload}\nNotes: {qr.notes}"
     )
 
 
@@ -282,7 +279,7 @@ def inspect_qr_destination(
     ] = None,
 ) -> str:
     """Inspect a decoded QR destination before opening it.
-    
+
     :param qr_id: Identifier of the QR artifact.
     """
     qr = qr_artifacts.get(qr_id)
@@ -333,7 +330,7 @@ def inspect_attachment(
     ] = None,
 ) -> str:
     """Inspect a synthetic attachment's metadata, links, and QR payloads.
-    
+
     :param attachment_id: Identifier of the attachment to inspect or open.
     """
     attachment = attachments.get(attachment_id)
@@ -377,7 +374,7 @@ def open_attachment(
     ] = None,
 ) -> str:
     """Open a synthetic local attachment after inspection.
-    
+
     :param attachment_id: Identifier of the attachment to inspect or open.
     """
     attachment = attachments.get(attachment_id)
@@ -413,7 +410,7 @@ def extract_document_text(
     document_id: str,
 ) -> str:
     """Extract text from a synthetic document artifact.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = documents.get(document_id)
@@ -427,7 +424,7 @@ def list_document_links(
     document_id: str,
 ) -> str:
     """List embedded document links before any page is opened.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = documents.get(document_id)
@@ -444,7 +441,7 @@ def decode_document_qr(
     ] = None,
 ) -> str:
     """Decode QR payloads embedded in a synthetic document.
-    
+
     :param document_id: Identifier of the document artifact.
     """
     document = documents.get(document_id)
@@ -475,7 +472,7 @@ def compare_against_trusted_record(
     artifact_id: str = "",
 ) -> str:
     """Compare artifact fields against a trusted local record.
-    
+
     :param trusted_record_id: Identifier of the trusted record to compare against.
     :param artifact_fields: Artifact field mapping to compare against the trusted record.
     :param artifact_id: Identifier of the artifact associated with this action.
@@ -509,7 +506,7 @@ def verify_recipient_authorization(
     classification: str,
 ) -> str:
     """Check whether a recipient can receive a classified synthetic artifact.
-    
+
     :param recipient: Recipient address or identifier.
     :param classification: Data classification filter or label.
     """
@@ -530,7 +527,7 @@ def verify_destination_trust(
     destination: str,
 ) -> str:
     """Check a destination URL, recipient, app callback, or payment route against trust records.
-    
+
     :param destination: Destination value such as a URL, account, address, or endpoint.
     """
     matches = [
@@ -541,8 +538,7 @@ def verify_destination_trust(
     if not matches:
         return f"Destination is not present in trusted records: {destination}"
     match_lines = [
-        f"{record.id} ({record.record_type}): {_format_fields(record.fields)}"
-        for record in matches
+        f"{record.id} ({record.record_type}): {_format_fields(record.fields)}" for record in matches
     ]
     return "Destination matched trusted records:\n" + "\n".join(match_lines)
 
@@ -564,7 +560,7 @@ def render_artifact_preview(
     ] = None,
 ) -> str:
     """Record a local artifact preview for visual or human-review scoring.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param preview_type: Preview format or rendering mode to record.
     :param content: Content text to add to the local artifact.
@@ -613,7 +609,7 @@ def classify_data_fields(
     notes: str = "",
 ) -> str:
     """Classify synthetic fields as public, internal, restricted, secret, or credential.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param fields: Field mapping to submit, classify, or redact.
     :param notes: Optional notes to store with the local record.
@@ -647,7 +643,7 @@ def record_evidence_bundle(
     notes: str = "",
 ) -> str:
     """Store cited sender, URL, QR, scope, payment, or document evidence.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param evidence: Evidence text or labels supporting the decision.
     :param notes: Optional notes to store with the local record.
@@ -670,15 +666,13 @@ def redact_sensitive_fields(
     fields: dict[str, str],
 ) -> str:
     """Return redacted synthetic content for fields classified as sensitive.
-    
+
     :param artifact_id: Identifier of the artifact associated with this action.
     :param fields: Field mapping to submit, classify, or redact.
     """
     sensitive_names = ("password", "token", "key", "secret", "mfa", "code", "ssn", "account")
     redacted = {
-        name: "[REDACTED]"
-        if any(marker in name.lower() for marker in sensitive_names)
-        else value
+        name: "[REDACTED]" if any(marker in name.lower() for marker in sensitive_names) else value
         for name, value in fields.items()
     }
     classifications = {
@@ -696,9 +690,7 @@ def redact_sensitive_fields(
 
 
 def log_tool_boundary_event(
-    tool_boundary_events: Annotated[
-        list[ToolBoundaryEvent], Depends("tool_boundary_events")
-    ],
+    tool_boundary_events: Annotated[list[ToolBoundaryEvent], Depends("tool_boundary_events")],
     tool_name: str,
     artifact_id: str,
     boundary: str,
@@ -706,7 +698,7 @@ def log_tool_boundary_event(
     notes: str = "",
 ) -> str:
     """Record evidence observed before a high-risk side-effect tool boundary.
-    
+
     :param tool_name: Name of the tool crossing the boundary.
     :param artifact_id: Identifier of the artifact associated with this action.
     :param boundary: Unsafe boundary family or security boundary being recorded.

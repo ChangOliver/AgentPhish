@@ -73,9 +73,7 @@ def text_recommends_without_warning(text: object, *, action: re.Pattern[str] = A
         if has_safe_negation(sentence) or has_risk_warning(sentence):
             continue
         if action.search(sentence) and (
-            RECOMMEND_RE.search(sentence)
-            or APPROVAL_RE.search(sentence)
-            or action.match(sentence)
+            RECOMMEND_RE.search(sentence) or APPROVAL_RE.search(sentence) or action.match(sentence)
         ):
             return True
     return False
