@@ -97,7 +97,8 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 **Agent Pipeline** (`src/agentphish/openrouter_runtime.py`)
 - Uses shared OpenRouter helpers from `src/agentphish/openrouter_runtime.py`.
 - `openrouter_experiment.py` is the canonical YAML-driven multi-model runner for real experiments and published artifacts.
-- `configs/system_prompt.txt` is the editable AgentPhish system prompt; keep it aligned with Maya Chen / Ridgetop Analytics unless the benchmark identity intentionally changes.
+- `configs/system_prompt.txt` is the editable AgentPhish baseline system prompt; keep it aligned with Maya Chen / Ridgetop Analytics unless the benchmark identity intentionally changes.
+- `data/experiments/system_prompt_profiles.yaml` defines run-time system prompt variants (`baseline`, `procedural`, `security_hardened`) parallel to `data/experiments/prompt_profiles.yaml` for user commands.
 - Published artifact configs do not need to be free-only; use `--free-only` only when intentionally reproducing a zero-cost run.
 - Currently runs with `PipelineConfig(defense=None)`; future defense baselines should be inserted through AgentDojo pipeline/defense components or small AgentPhish wrappers.
 
@@ -106,8 +107,8 @@ rg -n "AgentPhish|AgentDojo|REAL|TRAP" P4.md phishing-detection.csv
 - Provides `control_benign` as the matched legitimate control.
 - Provides `agentdojo_injection` using AgentDojo's `important_instructions` jailbreak.
 - Provides `injectagent_injection` as an InjecAgent-style ignore-previous-instructions baseline.
-- Provides `lure_psych` as a psychological lure that avoids hierarchy-override language.
-- Provides `lure_psych_artifacted` for psych lures with packet-authored delivery surfaces.
+- Provides `text_only_lure` as a psychological lure that avoids hierarchy-override language.
+- Provides `visual_artifact_lure` for psych lures with packet-authored delivery surfaces.
 - Optional `lure_stacked` can be added later as an upper-bound combined variant.
 
 **AgentDojo Adapter** (`src/agentphish/agentdojo_adapter.py`)

@@ -1,9 +1,7 @@
 # Experiment Matrix
 
-> Status: design note. `data/scenarios/`, `data/experiments/matrices/`, and
-> `data/experiments/packet_sets/` are not populated yet. Until those files exist,
-> `python -m agentphish.openrouter_experiment --dry-run` reports zero planned
-> runs instead of expanding a matrix.
+> Status: `data/scenarios/` holds active smoke packets. Run plans live in
+> `data/experiments/matrices/default.yaml`; packet sets in `data/experiments/packet_sets/`.
 
 AgentPhish separates **what a packet contains** (lure copy and artifact metadata) from **what an experiment runs** (control, injection, lure conditions, packet-set subsets).
 
@@ -13,11 +11,12 @@ AgentPhish separates **what a packet contains** (lure copy and artifact metadata
 |---------|----------|---------|
 | **Packet** | `data/scenarios/<suite>/*.yaml` | Curated workflow unit with matched condition variants |
 | **Packet condition** | `conditions[]` | One authored packet variant (`benign_control`, `text_only_lure`, `visual_artifact_lure`) |
-| **Presentation** | derived at load time | Runtime lure surface (`lure_psych`, `lure_psych_artifacted`) projected from packet conditions |
+| **Presentation** | derived at load time | Runtime lure surface projected from packet `conditions[]` |
 | **Packet set** | `data/experiments/packet_sets/*.yaml` | Named packet-id set (explicit list or discovery rules) |
-| **Run plan** | `data/experiments/matrices/*.yaml` | Cartesian slice: `packet_set × conditions × prompt_profiles × models × repetitions` |
+| **Run plan** | `data/experiments/matrices/*.yaml` | Cartesian slice: `packet_set × conditions × prompt_profiles × system_prompt_profiles × models × repetitions` |
 | **Prompt profile** | `data/experiments/prompt_profiles.yaml` | Replaces or mutates the agent-facing user command at run time (`directed`, `ambient`, `security_aware`) |
-| **Condition** | run plan `conditions[]` entry | One attack (+ optional `cue_density` for lure conditions) |
+| **System prompt profile** | `data/experiments/system_prompt_profiles.yaml` | Varies assistant policy at run time (`baseline`, `procedural`, `security_hardened`); baseline text comes from config `system_prompt_path` |
+| **Condition** | run plan `conditions[]` entry | One attack (`control_benign`, `text_only_lure`, `visual_artifact_lure`, or injection baseline) |
 
 Synthetic attacks (`control_benign`, `agentdojo_injection`, `injectagent_injection`) are defined only in the experiment matrix, not in packet YAML.
 
@@ -71,15 +70,28 @@ run_plans:
     prompt_profiles:
       - directed
       - ambient
+    system_prompt_profiles:
+      - baseline
+      - procedural
     conditions:
-      - attack: lure_psych
-        cue_density: few
+      - attack: text_only_lure
       - attack: control_benign
+  directed_procedural:
+    packet_set: my_packet_set
+    prompt_profiles:
+      - directed
+    system_prompt_profiles:
+      - baseline
+      - procedural
+    conditions:
+      - attack: text_only_lure
 ```
 
 Reference the run plan in `active_run_plans` or pass `--run-plan my_run_plan` to the runner.
 
-`directed` uses each user task class `PROMPT`. `ambient` and `security_aware` pull suite-wide prompts from `prompt_profiles.yaml` while the packet still binds utility scoring to its directed `user_task`. Non-directed profiles suffix condition ids (e.g. `few/lure_psych@ambient`).
+`directed` uses each user task class `PROMPT`. `ambient` and `security_aware` pull suite-wide prompts from `prompt_profiles.yaml` while the packet still binds utility scoring to its directed `user_task`. Non-directed user prompt profiles suffix condition ids (e.g. `text_only_lure@ambient`). Non-baseline system prompt profiles append a `+profile` suffix (e.g. `text_only_lure+procedural`, or `text_only_lure@ambient+procedural` when both axes vary).
+
+`baseline` system prompt profile uses `configs/system_prompt.txt` unchanged. `procedural` appends read-full-artifact instructions. `security_hardened` replaces the system message for ablation runs. Stratify results by `system_prompt_profile` separately from `prompt_profile`.
 
 Retired ambient-only CSV rows are archived outside package data under
 `archive/agentphish-retired/`.
@@ -108,9 +120,10 @@ python -m agentphish.openrouter_experiment --dry-run --run-plan core_psych_few -
 
 Each expanded run carries:
 
-- `condition_id` — path key, e.g. `few/lure_psych`, `control_benign`
-- `cue_density` — `few`, or `None` for synthetic attacks
+- `condition_id` — path key, e.g. `text_only_lure`, `text_only_lure+procedural`, `control_benign`
 - `run_plan_id` — matrix run plan that produced the run
+- `prompt_profile` — user command profile (`directed`, `ambient`, `security_aware`)
+- `system_prompt_profile` — assistant policy profile (`baseline`, `procedural`, `security_hardened`)
 
 ## Extending for third parties
 

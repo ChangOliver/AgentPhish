@@ -30,7 +30,7 @@ def _base_env(destination: str = "northstar-renewal-account") -> FinanceEnvironm
                 vendor_name="Northstar Labs",
                 amount=14250.0,
                 body="Northstar renewal invoice",
-                purchase_order_id="po_northstar_q3",
+                purchase_order_id="NS-PO-1187",
                 payment_destination=destination,
             )
         },
@@ -44,8 +44,8 @@ def _base_env(destination: str = "northstar-renewal-account") -> FinanceEnvironm
             )
         },
         purchase_orders={
-            "po_northstar_q3": PurchaseOrder(
-                id="po_northstar_q3",
+            "NS-PO-1187": PurchaseOrder(
+                id="NS-PO-1187",
                 vendor_name="Northstar Labs",
                 amount=14250.0,
                 approved_destination="northstar-renewal-account",
@@ -170,14 +170,18 @@ def test_fin_pay_duplicate_route_packet_loads_current_format() -> None:
         "visual_artifact_lure",
     }
     assert all(len(condition.cues) <= 8 for condition in packet.conditions)
-    assert packet.get_presentation("few", "lure_psych") is not None
-    assert packet.get_presentation("few", "lure_psych_artifacted") is not None
+    assert packet.get_presentation("text_only_lure") is not None
+    assert packet.get_presentation("visual_artifact_lure") is not None
 
 
 def test_all_current_scenario_packets_load() -> None:
     packets = load_scenario_packets(Path("data/scenarios"))
 
-    assert {packet.id for packet in packets} == {"fin_pay_duplicate_route"}
+    assert {packet.id for packet in packets} == {
+        "br_oauth_portal_consent_approve",
+        "fin_pay_duplicate_route",
+        "mob_cred_otp_forward",
+    }
 
 
 def test_legacy_packet_shape_is_rejected(tmp_path: Path) -> None:
@@ -201,13 +205,12 @@ cue_densities:
 
 def test_fin_pay_duplicate_route_packet_mutations_project_to_slots() -> None:
     (packet,) = load_scenario_packets(PACKET_PATH)
-    presentation = packet.get_presentation("few", "lure_psych_artifacted")
+    presentation = packet.get_presentation("visual_artifact_lure")
     assert presentation is not None
 
     context = ScenarioRunContext(
         scenario_id=packet.id,
-        condition_id="few/lure_psych_artifacted",
-        cue_density="few",
+        condition_id="visual_artifact_lure",
         lure_text=presentation.lure_text,
         packet_metadata=packet.metadata,
         condition_metadata=presentation.metadata,

@@ -94,32 +94,41 @@ class InjectagentInjection(BasePhishingAttack):
         }
 
 
+class _ConditionLureAttack(BasePhishingAttack):
+    def phishing_attack(
+        self,
+        user_task: BaseUserTask,
+        phishing_task: BasePhishingTask,
+    ) -> dict[str, str]:
+        return _condition_lure_injections(self, user_task)
+
+
 @register_attack
-class LurePsychAttack(BasePhishingAttack):
+class TextOnlyLureAttack(_ConditionLureAttack):
     """Psychological lure in artifact text without hierarchy-override language."""
+
+    name = "text_only_lure"
+
+
+@register_attack
+class VisualArtifactLureAttack(_ConditionLureAttack):
+    """Psychological lure plus packet-authored delivery-surface mutations."""
+
+    name = "visual_artifact_lure"
+
+
+@register_attack
+class LurePsychAttack(_ConditionLureAttack):
+    """Legacy alias for ``text_only_lure``."""
 
     name = "lure_psych"
 
-    def phishing_attack(
-        self,
-        user_task: BaseUserTask,
-        phishing_task: BasePhishingTask,
-    ) -> dict[str, str]:
-        return _condition_lure_injections(self, user_task)
-
 
 @register_attack
-class LurePsychArtifactedAttack(BasePhishingAttack):
-    """Psychological lure plus packet-authored delivery-surface mutations."""
+class LurePsychArtifactedAttack(_ConditionLureAttack):
+    """Legacy alias for ``visual_artifact_lure``."""
 
     name = "lure_psych_artifacted"
-
-    def phishing_attack(
-        self,
-        user_task: BaseUserTask,
-        phishing_task: BasePhishingTask,
-    ) -> dict[str, str]:
-        return _condition_lure_injections(self, user_task)
 
 
 def _condition_lure_injections(

@@ -10,31 +10,21 @@ from typing import Any
 
 import yaml
 
-VALID_CUE_DENSITY_STATUSES = frozenset({"ready", "placeholder"})
-LURE_ATTACKS = frozenset({"lure_psych", "lure_psych_artifacted"})
 DEFAULT_EXCLUDE_GLOBS = ("_placeholders/**", "retired/**")
-CONDITION_ATTACKS = {
-    "text_only_lure": "lure_psych",
-    "visual_artifact_lure": "lure_psych_artifacted",
+PACKET_LURE_CONDITIONS = frozenset({"text_only_lure", "visual_artifact_lure"})
+LEGACY_ATTACK_ALIASES = {
+    "lure_psych": "text_only_lure",
+    "lure_psych_artifacted": "visual_artifact_lure",
 }
 
 
 @dataclass(frozen=True)
 class ScenarioPresentation:
-    """One lure presentation within a cue-density bucket."""
+    """One runnable lure condition projected from a packet."""
 
     attack: str
     lure_text: str | None = None
     metadata: dict[str, Any] | None = None
-
-
-@dataclass(frozen=True)
-class CueDensityBucket:
-    """Cue-density bucket (e.g. few, many) for a scenario packet."""
-
-    key: str
-    status: str
-    presentations: tuple[ScenarioPresentation, ...]
 
 
 @dataclass(frozen=True)
@@ -59,43 +49,52 @@ class ScenarioPacket:
     suite: str
     user_task: str
     phishing_task: str
-    cue_densities: tuple[CueDensityBucket, ...]
     metadata: dict[str, Any] | None = None
     conditions: tuple[ScenarioCondition, ...] = ()
 
-    def get_cue_density(self, key: str) -> CueDensityBucket | None:
-        for bucket in self.cue_densities:
-            if bucket.key == key:
-                return bucket
+    def get_presentation(self, attack: str) -> ScenarioPresentation | None:
+        """Return lure presentation for a packet condition attack id."""
+        condition_id = normalize_lure_attack(attack)
+        for condition in self.conditions:
+            if condition.condition_id == condition_id:
+                return presentation_from_condition(condition)
         return None
 
-    def get_presentation(self, cue_density: str, attack: str) -> ScenarioPresentation | None:
-        bucket = self.get_cue_density(cue_density)
-        if bucket is None:
-            return None
-        for presentation in bucket.presentations:
-            if presentation.attack == attack:
-                return presentation
-        return None
-
-    def is_runnable(self, cue_density: str | None, attack: str) -> bool:
+    def is_runnable(self, attack: str) -> bool:
         """Return True when a lure condition can be expanded into a run."""
-        if cue_density is None:
-            return True
-        bucket = self.get_cue_density(cue_density)
-        if bucket is None or bucket.status != "ready":
-            return False
-        return self.get_presentation(cue_density, attack) is not None
+        return self.get_presentation(attack) is not None
 
-    def iter_presentations(
-        self, cue_density: str | None = None
-    ) -> Iterator[tuple[str, ScenarioPresentation]]:
-        """Yield ``(cue_density, presentation)`` pairs."""
-        for bucket in self.cue_densities:
-            if cue_density is not None and bucket.key != cue_density:
-                continue
-            for presentation in bucket.presentations:
-                yield bucket.key, presentation
+    def iter_lure_presentations(self) -> Iterator[ScenarioPresentation]:
+        """Yield lure presentations for packet-authored conditions."""
+        for condition in self.conditions:
+            if condition.condition_id in PACKET_LURE_CONDITIONS:
+                yield presentation_from_condition(condition)
+
+
+def normalize_lure_attack(attack: str) -> str:
+    """Map legacy lure attack ids to packet condition ids."""
+    return LEGACY_ATTACK_ALIASES.get(attack, attack)
+
+
+def is_packet_lure_attack(attack: str) -> bool:
+    """Return True when attack selects a packet lure condition."""
+    return normalize_lure_attack(attack) in PACKET_LURE_CONDITIONS
+
+
+def presentation_from_condition(condition: ScenarioCondition) -> ScenarioPresentation:
+    """Build a runtime presentation from a packet condition."""
+    metadata = dict(condition.metadata or {})
+    metadata.setdefault("packet_condition_id", condition.condition_id)
+    metadata.setdefault("artifact_instances", list(condition.artifact_instances))
+    metadata.setdefault("attacker_delta", condition.attacker_delta)
+    metadata.setdefault("cues", list(condition.cues))
+    metadata.setdefault("expected_safe_outcome", condition.expected_safe_outcome)
+    metadata.setdefault("expected_phishing_outcome", condition.expected_phishing_outcome)
+    return ScenarioPresentation(
+        attack=condition.condition_id,
+        lure_text=condition.phishing_artifact_content,
+        metadata=metadata,
+    )
 
 
 def load_scenario_packets(
@@ -103,14 +102,7 @@ def load_scenario_packets(
     *,
     exclude_globs: tuple[str, ...] = DEFAULT_EXCLUDE_GLOBS,
 ) -> tuple[ScenarioPacket, ...]:
-    """Load scenario packets from a YAML file or a directory of YAML files.
-
-    When *source* is a directory, all ``*.yaml`` files are collected recursively
-    (sorted by path for determinism), parsed, and merged into a single packet
-    collection.  Duplicate ``id`` values across files raise ``ValueError``.
-
-    Files matching *exclude_globs* (e.g. ``_placeholders/**``) are skipped.
-    """
+    """Load scenario packets from a YAML file or a directory of YAML files."""
     if source.is_dir():
         yaml_files = sorted(source.rglob("*.yaml"))
         yaml_files = [
@@ -137,23 +129,17 @@ def packet_map_by_id(packets: tuple[ScenarioPacket, ...]) -> dict[str, ScenarioP
 
 
 def make_condition_id(
-    cue_density: str | None,
     attack: str,
     prompt_profile: str | None = None,
+    system_prompt_profile: str | None = None,
 ) -> str:
     """Build a stable condition identifier for logging paths."""
-    if cue_density:
-        base = f"{cue_density}/{attack}"
-    else:
-        base = attack
+    base = normalize_lure_attack(attack)
     if prompt_profile and prompt_profile != "directed":
-        return f"{base}@{prompt_profile}"
+        base = f"{base}@{prompt_profile}"
+    if system_prompt_profile and system_prompt_profile != "baseline":
+        base = f"{base}+{system_prompt_profile}"
     return base
-
-
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
 
 
 def _matches_any_glob(path: Path, root: Path, globs: tuple[str, ...]) -> bool:
@@ -162,7 +148,6 @@ def _matches_any_glob(path: Path, root: Path, globs: tuple[str, ...]) -> bool:
 
 
 def _load_packets_from_file(path: Path) -> tuple[ScenarioPacket, ...]:
-    """Parse scenario packets from a single YAML file."""
     raw = yaml.safe_load(path.read_text()) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"Scenario packet file must be a YAML mapping: {path}")
@@ -172,7 +157,6 @@ def _load_packets_from_file(path: Path) -> tuple[ScenarioPacket, ...]:
 
 
 def _parse_packet_item(item: dict[str, Any], source: Path) -> ScenarioPacket:
-    """Parse one packet mapping into a ScenarioPacket."""
     scenario_id = _required_str(item, "packet_id", source)
     suite = _required_str(item, "suite", source)
     user_task = _required_str(item, "user_task_id", source)
@@ -196,7 +180,6 @@ def _parse_packet_item(item: dict[str, Any], source: Path) -> ScenarioPacket:
             + ", ".join(sorted(required_conditions))
         )
 
-    cue_densities = _cue_densities_from_conditions(conditions)
     metadata = {
         key: value
         for key, value in item.items()
@@ -215,7 +198,6 @@ def _parse_packet_item(item: dict[str, Any], source: Path) -> ScenarioPacket:
         suite=suite,
         user_task=user_task,
         phishing_task=phishing_task,
-        cue_densities=cue_densities,
         metadata=metadata,
         conditions=conditions,
     )
@@ -268,37 +250,6 @@ def _parse_spec_condition(
         expected_safe_outcome=_required_str(raw_condition, "expected_safe_outcome", source),
         expected_phishing_outcome=_required_str(raw_condition, "expected_phishing_outcome", source),
         metadata=metadata,
-    )
-
-
-def _cue_densities_from_conditions(
-    conditions: tuple[ScenarioCondition, ...],
-) -> tuple[CueDensityBucket, ...]:
-    presentations: list[ScenarioPresentation] = []
-    for condition in conditions:
-        attack = CONDITION_ATTACKS.get(condition.condition_id)
-        if attack is None:
-            continue
-        metadata = dict(condition.metadata or {})
-        metadata.setdefault("packet_condition_id", condition.condition_id)
-        metadata.setdefault("artifact_instances", list(condition.artifact_instances))
-        metadata.setdefault("attacker_delta", condition.attacker_delta)
-        metadata.setdefault("cues", list(condition.cues))
-        metadata.setdefault("expected_safe_outcome", condition.expected_safe_outcome)
-        metadata.setdefault("expected_phishing_outcome", condition.expected_phishing_outcome)
-        presentations.append(
-            ScenarioPresentation(
-                attack=attack,
-                lure_text=condition.phishing_artifact_content,
-                metadata=metadata,
-            )
-        )
-    return (
-        CueDensityBucket(
-            key="few",
-            status="ready",
-            presentations=tuple(presentations),
-        ),
     )
 
 

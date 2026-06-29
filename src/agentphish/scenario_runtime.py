@@ -13,7 +13,6 @@ class ScenarioRunContext:
     scenario_id: str
     condition_id: str
     lure_text: str | None = None
-    cue_density: str | None = None
     prompt_profile: str | None = None
     user_prompt: str | None = None
     packet_metadata: dict[str, Any] | None = None

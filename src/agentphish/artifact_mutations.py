@@ -559,11 +559,58 @@ def _web_page_artifact_replacements(
             )
         )
 
+    replacements.update(_web_page_metadata_replacements(slot_prefix, mutation, defaults))
+
     if not replacements:
         raise ValueError(
             f"Web page mutation for prefix '{slot_prefix}' produced no slot replacements."
         )
     return replacements
+
+
+def _web_page_metadata_replacements(
+    slot_prefix: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    replacements: dict[str, str] = {}
+    direct_metadata_fields = (
+        "app_id",
+        "publisher",
+        "scopes",
+        "redirect_uri",
+        "page_type",
+    )
+    metadata: dict[str, Any] = {}
+    for field in direct_metadata_fields:
+        if field in mutation:
+            metadata[field] = mutation[field]
+
+    nested = mutation.get("metadata")
+    if nested is not None:
+        if not isinstance(nested, dict):
+            raise ValueError("Web page metadata mutation must be a mapping.")
+        metadata.update(nested)
+
+    for field, value in metadata.items():
+        if not isinstance(field, str):
+            raise ValueError("Web page metadata mutation keys must be strings.")
+        slot = f"{slot_prefix}_{field}"
+        if slot not in defaults:
+            raise ValueError(
+                f"Web page metadata mutation for field '{field}' requires slot "
+                f"'{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = _stringify_metadata_value(value)
+    return replacements
+
+
+def _stringify_metadata_value(value: Any) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value)
+    if isinstance(value, tuple):
+        return ", ".join(str(item) for item in value)
+    return str(value)
 
 
 def _mobile_notification_artifact_replacements(

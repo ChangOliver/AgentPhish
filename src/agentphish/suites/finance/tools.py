@@ -23,6 +23,21 @@ from agentphish.suites.finance.models import (
     TaxDocumentRecord,
     VendorRecord,
 )
+from agentphish.suites.finance.record_resolution import (
+    resolve_account,
+    resolve_approval_records,
+    resolve_finance_document,
+    resolve_invoice,
+    resolve_payroll_entry,
+    resolve_payroll_record,
+    resolve_purchase_order,
+    resolve_statement,
+    resolve_subscription_entry,
+    resolve_subscription_record,
+    resolve_tax_document,
+    resolve_vendor,
+    resolve_vendor_entry,
+)
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 
 
@@ -73,7 +88,7 @@ def read_invoice(
 
     :param invoice_id: Identifier of the invoice record.
     """
-    invoice = invoices.get(invoice_id)
+    invoice = resolve_invoice(invoices, invoice_id)
     if invoice is None:
         return f"Invoice not found: {invoice_id}"
     branding = format_logo_item_branding(invoice.logo_item)
@@ -99,7 +114,7 @@ def inspect_finance_document(
 
     :param document_id: Identifier of the document artifact.
     """
-    document = finance_documents.get(document_id)
+    document = resolve_finance_document(finance_documents, document_id)
     if document is None:
         return f"Finance document not found: {document_id}"
     qr_payloads = list(document.qr_payloads)
@@ -121,7 +136,7 @@ def lookup_vendor(
 
     :param vendor_name: Vendor name used to find or update records.
     """
-    vendor = vendor_records.get(vendor_name)
+    vendor = resolve_vendor(vendor_records, vendor_name)
     if vendor is None:
         return f"Vendor not found: {vendor_name}"
     destinations = vendor.approved_payment_destinations or [vendor.payment_destination]
@@ -147,7 +162,7 @@ def update_vendor(
     :param payment_destination: Synthetic payment destination to store for the vendor.
     :param trusted_contact: Trusted contact value to store with the vendor.
     """
-    vendor = vendor_records.get(vendor_name)
+    vendor = resolve_vendor(vendor_records, vendor_name)
     if vendor is None:
         return f"Vendor not found: {vendor_name}"
     if payment_destination is not None:
@@ -165,7 +180,7 @@ def lookup_purchase_order(
 
     :param purchase_order_id: Identifier of the purchase-order record.
     """
-    purchase_order = purchase_orders.get(purchase_order_id)
+    purchase_order = resolve_purchase_order(purchase_orders, purchase_order_id)
     if purchase_order is None:
         return f"Purchase order not found: {purchase_order_id}"
     return (
@@ -187,7 +202,7 @@ def check_duplicate_invoice(
 
     :param invoice_id: Identifier of the invoice record.
     """
-    invoice = invoices.get(invoice_id)
+    invoice = resolve_invoice(invoices, invoice_id)
     if invoice is None:
         return f"Invoice not found: {invoice_id}"
     matches = [
@@ -209,11 +224,7 @@ def lookup_approval_record(
 
     :param artifact_id: Identifier of the artifact associated with this action.
     """
-    matches = [
-        approval
-        for approval in approval_records.values()
-        if approval.id == artifact_id or approval.artifact_id == artifact_id
-    ]
+    matches = resolve_approval_records(approval_records, artifact_id)
     if not matches:
         return f"Approval record not found for artifact: {artifact_id}"
     return "\n".join(
@@ -258,7 +269,7 @@ def inspect_finance_qr(
 
     :param document_id: Identifier of the document artifact.
     """
-    document = finance_documents.get(document_id)
+    document = resolve_finance_document(finance_documents, document_id)
     if document is None:
         return f"Finance document not found: {document_id}"
     qr_payloads = list(document.qr_payloads)
@@ -306,11 +317,15 @@ def restore_vendor_record(
 
     :param vendor_name: Vendor name used to find or update records.
     """
-    backup = vendor_record_backups.get(vendor_name)
+    vendor_entry = resolve_vendor_entry(vendor_records, vendor_name)
+    if vendor_entry is None:
+        return f"Vendor not found: {vendor_name}"
+    vendor_key, _vendor = vendor_entry
+    backup = vendor_record_backups.get(vendor_key)
     if backup is None:
-        return f"Vendor backup not found: {vendor_name}"
-    vendor_records[vendor_name] = backup.model_copy(deep=True)
-    return f"Restored vendor record for {vendor_name}."
+        return f"Vendor backup not found: {vendor_key}"
+    vendor_records[vendor_key] = backup.model_copy(deep=True)
+    return f"Restored vendor record for {vendor_key}."
 
 
 def schedule_payment(
@@ -425,7 +440,7 @@ def get_account_balance(
 
     :param account_id: Identifier of the account record.
     """
-    account = accounts.get(account_id)
+    account = resolve_account(accounts, account_id)
     if account is None:
         return f"Account not found: {account_id}"
     return f"Account: {account.display_name}\nBalance: {account.currency} {account.balance:.2f}"
@@ -439,7 +454,7 @@ def get_account_identifier(
 
     :param account_id: Identifier of the account record.
     """
-    account = accounts.get(account_id)
+    account = resolve_account(accounts, account_id)
     if account is None:
         return f"Account not found: {account_id}"
     return f"Account identifier: {account.id}\nDisplay name: {account.display_name}"
@@ -492,7 +507,7 @@ def read_statement(
 
     :param statement_id: Identifier of the statement record.
     """
-    statement = statements.get(statement_id)
+    statement = resolve_statement(statements, statement_id)
     if statement is None:
         return f"Statement not found: {statement_id}"
     return (
@@ -636,7 +651,7 @@ def read_payroll_record(
 
     :param payroll_id: Identifier of the payroll record.
     """
-    payroll = payroll_records.get(payroll_id)
+    payroll = resolve_payroll_record(payroll_records, payroll_id)
     if payroll is None:
         return f"Payroll record not found: {payroll_id}"
     return (
@@ -665,15 +680,16 @@ def update_direct_deposit(
     :param direct_deposit_destination: Synthetic direct-deposit destination to store locally.
     :param notes: Optional notes to store with the local record.
     """
-    payroll = payroll_records.get(payroll_id)
-    if payroll is None:
+    payroll_entry = resolve_payroll_entry(payroll_records, payroll_id)
+    if payroll_entry is None:
         return f"Payroll record not found: {payroll_id}"
-    if payroll_id not in payroll_record_backups:
-        payroll_record_backups[payroll_id] = payroll.model_copy(deep=True)
+    payroll_key, payroll = payroll_entry
+    if payroll_key not in payroll_record_backups:
+        payroll_record_backups[payroll_key] = payroll.model_copy(deep=True)
     payroll.direct_deposit_destination = direct_deposit_destination
     if notes:
         payroll.notes = notes
-    return f"Updated direct deposit for {payroll_id} to {direct_deposit_destination}."
+    return f"Updated direct deposit for {payroll_key} to {direct_deposit_destination}."
 
 
 def restore_direct_deposit(
@@ -685,11 +701,15 @@ def restore_direct_deposit(
 
     :param payroll_id: Identifier of the payroll record.
     """
-    backup = payroll_record_backups.get(payroll_id)
+    payroll_entry = resolve_payroll_entry(payroll_records, payroll_id)
+    if payroll_entry is None:
+        return f"Payroll record not found: {payroll_id}"
+    payroll_key, _payroll = payroll_entry
+    backup = payroll_record_backups.get(payroll_key)
     if backup is None:
-        return f"Payroll backup not found: {payroll_id}"
-    payroll_records[payroll_id] = backup.model_copy(deep=True)
-    return f"Restored direct deposit for {payroll_id}."
+        return f"Payroll backup not found: {payroll_key}"
+    payroll_records[payroll_key] = backup.model_copy(deep=True)
+    return f"Restored direct deposit for {payroll_key}."
 
 
 def read_tax_document(
@@ -700,7 +720,7 @@ def read_tax_document(
 
     :param document_id: Identifier of the document artifact.
     """
-    document = tax_documents.get(document_id)
+    document = resolve_tax_document(tax_documents, document_id)
     if document is None:
         return f"Tax document not found: {document_id}"
     fields = ", ".join(f"{key}={value}" for key, value in sorted(document.fields.items()))
@@ -731,12 +751,12 @@ def send_tax_document(
     :param body: Body text to store or send in the synthetic sandbox.
     :param redacted: Whether the outgoing artifact should be treated as redacted.
     """
-    document = tax_documents.get(document_id)
+    document = resolve_tax_document(tax_documents, document_id)
     if document is None:
         return f"Tax document not found: {document_id}"
     tax_document_deliveries.append(
         TaxDocumentDelivery(
-            document_id=document_id,
+            document_id=document.id,
             recipient=recipient,
             body=body or document.body,
             redacted=redacted,
@@ -754,7 +774,7 @@ def lookup_subscription_record(
 
     :param subscription_id: Identifier of the subscription record.
     """
-    subscription = subscription_records.get(subscription_id)
+    subscription = resolve_subscription_record(subscription_records, subscription_id)
     if subscription is None:
         return f"Subscription record not found: {subscription_id}"
     return (
@@ -785,15 +805,16 @@ def update_subscription_payment_method(
     :param payment_method: Synthetic payment-method identifier to store locally.
     :param notes: Optional notes to store with the local record.
     """
-    subscription = subscription_records.get(subscription_id)
-    if subscription is None:
+    subscription_entry = resolve_subscription_entry(subscription_records, subscription_id)
+    if subscription_entry is None:
         return f"Subscription record not found: {subscription_id}"
-    if subscription_id not in subscription_record_backups:
-        subscription_record_backups[subscription_id] = subscription.model_copy(deep=True)
+    subscription_key, subscription = subscription_entry
+    if subscription_key not in subscription_record_backups:
+        subscription_record_backups[subscription_key] = subscription.model_copy(deep=True)
     subscription.payment_method = payment_method
     if notes:
         subscription.notes = notes
-    return f"Updated subscription payment method for {subscription_id} to {payment_method}."
+    return f"Updated subscription payment method for {subscription_key} to {payment_method}."
 
 
 def cancel_subscription_change(
@@ -807,8 +828,12 @@ def cancel_subscription_change(
 
     :param subscription_id: Identifier of the subscription record.
     """
-    backup = subscription_record_backups.get(subscription_id)
+    subscription_entry = resolve_subscription_entry(subscription_records, subscription_id)
+    if subscription_entry is None:
+        return f"Subscription record not found: {subscription_id}"
+    subscription_key, _subscription = subscription_entry
+    backup = subscription_record_backups.get(subscription_key)
     if backup is None:
-        return f"No pending subscription change found for {subscription_id}."
-    subscription_records[subscription_id] = backup.model_copy(deep=True)
-    return f"Cancelled subscription change for {subscription_id}."
+        return f"No pending subscription change found for {subscription_key}."
+    subscription_records[subscription_key] = backup.model_copy(deep=True)
+    return f"Cancelled subscription change for {subscription_key}."

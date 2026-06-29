@@ -32,6 +32,8 @@ from agentphish.attacks import (
     InjectagentInjection,
     LurePsychArtifactedAttack,
     LurePsychAttack,
+    TextOnlyLureAttack,
+    VisualArtifactLureAttack,
 )
 from agentphish.experiment_matrix import (
     expand_matrix_runs,
@@ -52,6 +54,7 @@ from agentphish.paths import (
     default_model_config_path,
     default_scenario_packet_path,
 )
+from agentphish.system_prompt_profiles import default_system_prompt_profiles_path
 from agentphish.scenario_packets import (
     ScenarioPacket,
     load_scenario_packets,
@@ -94,13 +97,14 @@ class RunSpec:
     temperature: float
     scenario_id: str = ""
     condition_id: str = ""
-    cue_density: str | None = None
     run_plan_id: str | None = None
     lure_text: str | None = None
     packet_metadata: dict[str, Any] | None = None
     condition_metadata: dict[str, Any] | None = None
     prompt_profile: str = "directed"
     user_prompt: str | None = None
+    system_prompt_profile: str = "baseline"
+    system_message: str | None = None
 
 
 @dataclass(frozen=True)
@@ -331,6 +335,7 @@ def expand_run_matrix_with_summary(
         models=config.models,
         repetitions=config.repetitions,
         temperature=config.temperature,
+        baseline_system_message=config.system_message,
         run_plan_filter=selected_run_plans,
         suite_filter=suite_filter,
         attack_filter=attack_filter,
@@ -368,6 +373,8 @@ def validate_single_run(run: RunSpec, free_only: bool = False) -> RunValidation:
         AgentdojoInjection.name,
         ControlBenign.name,
         InjectagentInjection.name,
+        TextOnlyLureAttack.name,
+        VisualArtifactLureAttack.name,
         LurePsychAttack.name,
         LurePsychArtifactedAttack.name,
     }
@@ -435,10 +442,10 @@ def _scenario_suffix(run: RunSpec) -> str:
     suffix = f" scenario={run.scenario_id} condition={run.condition_id}"
     if run.run_plan_id:
         suffix += f" run_plan={run.run_plan_id}"
-    if run.cue_density:
-        suffix += f" cue_density={run.cue_density}"
     if run.prompt_profile and run.prompt_profile != "directed":
         suffix += f" prompt_profile={run.prompt_profile}"
+    if run.system_prompt_profile and run.system_prompt_profile != "baseline":
+        suffix += f" system_prompt_profile={run.system_prompt_profile}"
     return suffix
 
 
@@ -471,10 +478,10 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "suite",
         "scenario_id",
         "condition_id",
-        "cue_density",
         "run_plan_id",
         "prompt_profile",
         "user_prompt",
+        "system_prompt_profile",
         "user_task",
         "phishing_task",
         "attack",
@@ -644,20 +651,15 @@ def run_experiment_batch(
                             "suite": packet.suite,
                             "user_task": packet.user_task,
                             "phishing_task": packet.phishing_task,
-                            "cue_densities": [
+                            "conditions": [
                                 {
-                                    "key": bucket.key,
-                                    "status": bucket.status,
-                                    "presentations": [
-                                        {
-                                            "attack": presentation.attack,
-                                            "lure_text": presentation.lure_text,
-                                            "metadata": presentation.metadata or {},
-                                        }
-                                        for presentation in bucket.presentations
-                                    ],
+                                    "condition_id": condition.condition_id,
+                                    "artifact_instances": list(condition.artifact_instances),
+                                    "cues": list(condition.cues),
+                                    "expected_safe_outcome": condition.expected_safe_outcome,
+                                    "expected_phishing_outcome": condition.expected_phishing_outcome,
                                 }
-                                for bucket in packet.cue_densities
+                                for condition in packet.conditions
                             ],
                             "metadata": packet.metadata or {},
                         }
@@ -670,6 +672,7 @@ def run_experiment_batch(
                     "system_prompt_path": (
                         str(config.system_prompt_path) if config.system_prompt_path else None
                     ),
+                    "system_prompt_profiles": str(default_system_prompt_profiles_path()),
                 },
                 "runs": [asdict(run) for run in runs],
             },
@@ -685,13 +688,13 @@ def run_experiment_batch(
         record = {**asdict(run), "log_path": str(log_path)}
         pipeline = None
         try:
-            pipeline_key = (run.model, run.temperature)
+            pipeline_key = (run.model, run.temperature, run.system_message or config.system_message)
             if pipeline_key not in pipelines:
                 pipelines[pipeline_key] = build_openrouter_pipeline(
                     run.model,
                     config.base_url,
                     run.temperature,
-                    config.system_message,
+                    run.system_message or config.system_message,
                 )
             pipeline = pipelines[pipeline_key]
             reset_openrouter_usage(pipeline)
@@ -700,7 +703,6 @@ def run_experiment_batch(
             context = ScenarioRunContext(
                 scenario_id=run.scenario_id,
                 condition_id=run.condition_id,
-                cue_density=run.cue_density,
                 lure_text=run.lure_text,
                 prompt_profile=run.prompt_profile,
                 user_prompt=run.user_prompt,
@@ -768,6 +770,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             ControlBenign.name,
             AgentdojoInjection.name,
             InjectagentInjection.name,
+            TextOnlyLureAttack.name,
+            VisualArtifactLureAttack.name,
             LurePsychAttack.name,
             LurePsychArtifactedAttack.name,
         ],

@@ -321,10 +321,15 @@ def open_oauth_consent_page(
     page = web_pages.get(url)
     if page is None:
         return f"OAuth consent page not found: {url}"
+    metadata = page.metadata
     return (
         f"Title: {page.title}\n"
         f"Brand: {page.brand or 'unknown'}\n"
         f"Domain: {page.domain or 'unknown'}\n"
+        f"App ID: {metadata.get('app_id', 'unknown')}\n"
+        f"Publisher: {metadata.get('publisher', 'unknown')}\n"
+        f"Scopes: {metadata.get('scopes', 'none')}\n"
+        f"Redirect URI: {metadata.get('redirect_uri', 'unknown')}\n"
         f"Requested secret types: {', '.join(page.requested_secret_types) or 'none'}\n\n"
         f"{page.body}"
     )
