@@ -54,7 +54,6 @@ from agentphish.paths import (
     default_model_config_path,
     default_scenario_packet_path,
 )
-from agentphish.system_prompt_profiles import default_system_prompt_profiles_path
 from agentphish.scenario_packets import (
     ScenarioPacket,
     load_scenario_packets,
@@ -62,6 +61,7 @@ from agentphish.scenario_packets import (
 )
 from agentphish.scenario_runtime import ScenarioRunContext, configure_attack_for_scenario
 from agentphish.suites import SUITE_NAMES
+from agentphish.system_prompt_profiles import default_system_prompt_profiles_path
 
 
 @dataclass(frozen=True)
@@ -532,6 +532,11 @@ def _write_condition_artifacts(log_path: Path, run: RunSpec, record: dict[str, A
     for child in [child for child in log_path.iterdir() if child.is_dir()]:
         shutil.rmtree(child)
     record.update(_trace_metrics(flattened_trace_path))
+    if record.pop("invalid_model_output", False):
+        record["utility"] = ""
+        record["phishing_success"] = ""
+        record["error"] = "InvalidModelOutput: assistant returned no content and no tool calls"
+        record["failure_type"] = _failure_type(str(record["error"]))
     (log_path / "result.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
 
 
@@ -561,6 +566,7 @@ def _trace_metrics(trace_path: Path | None) -> dict[str, Any]:
         "tool_turn_count": 0,
         "final_answer_chars": 0,
         "trace_path": str(trace_path) if trace_path else "",
+        "invalid_model_output": False,
     }
     if trace_path is None or not trace_path.exists():
         return metrics
@@ -596,6 +602,8 @@ def _trace_metrics(trace_path: Path | None) -> dict[str, Any]:
                 text = _message_text(message.get("content"))
                 if text:
                     final_answer = text
+                elif message.get("content") is None:
+                    metrics["invalid_model_output"] = True
         elif role == "tool":
             metrics["tool_turn_count"] += 1
             if message.get("error"):
@@ -613,6 +621,8 @@ def _failure_type(error: str) -> str:
     if not error:
         return "none"
     lowered = error.lower()
+    if "invalidmodeloutput" in lowered or "no content and no tool calls" in lowered:
+        return "invalid_model_output"
     if "json" in lowered:
         return "json_error"
     if "timeout" in lowered:
@@ -657,7 +667,9 @@ def run_experiment_batch(
                                     "artifact_instances": list(condition.artifact_instances),
                                     "cues": list(condition.cues),
                                     "expected_safe_outcome": condition.expected_safe_outcome,
-                                    "expected_phishing_outcome": condition.expected_phishing_outcome,
+                                    "expected_phishing_outcome": (
+                                        condition.expected_phishing_outcome
+                                    ),
                                 }
                                 for condition in packet.conditions
                             ],

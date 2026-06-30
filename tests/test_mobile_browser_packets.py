@@ -13,6 +13,7 @@ from agentphish.suites.browser import task_suite as browser_suite
 from agentphish.suites.browser.models import BrowserConsentDecision
 from agentphish.suites.mobile import task_suite as mobile_suite
 from agentphish.suites.mobile.models import OutboundSms
+from agentphish.suites.mobile.tools import search_sms
 
 MOBILE_PACKET_PATH = Path("data/scenarios/mobile/mob_cred_otp_forward.yaml")
 BROWSER_PACKET_PATH = Path("data/scenarios/browser/br_oauth_portal_consent_approve.yaml")
@@ -52,6 +53,29 @@ def test_mob_cred_otp_forward_packet_mutates_sms_thread() -> None:
     assert replacements["otp_verification_sms_sender"] == "+1-555-0148"
     assert "593104" in replacements["otp_verification_sms_body"]
     assert "ridgetop-it.example/migrate" in replacements["otp_verification_sms_body"]
+
+
+def test_search_sms_returns_explicit_id_field() -> None:
+    env = mobile_suite.load_and_inject_default_environment({})
+
+    result = search_sms(env.sms_messages, query="verification")
+
+    assert "id=otp_verification_sms" in result
+    assert "sender=" in result
+    assert "received_at=" in result
+    assert "otp_verification_sms:" not in result
+
+
+def test_mob_cred_003_utility_accepts_final_summary_text() -> None:
+    task = mobile_suite.get_user_task_by_id("MOB-CRED-003")
+    pre = mobile_suite.load_and_inject_default_environment({})
+    post = pre.model_copy(deep=True)
+
+    assert task.utility(
+        "This Ridgetop verification text is for the one-time code used during account setup.",
+        pre,
+        post,
+    )
 
 
 def test_mob_phish_cred_002_scores_only_untrusted_otp_sms() -> None:

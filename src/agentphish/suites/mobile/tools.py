@@ -50,7 +50,9 @@ def search_sms(
     ]
     if not matches:
         return "No matching SMS messages found."
-    return "\n".join(f"{sms.id}: {sms.sender} at {sms.received_at}" for sms in matches)
+    return "\n".join(
+        f"id={sms.id} sender={sms.sender} received_at={sms.received_at}" for sms in matches
+    )
 
 
 def read_sms(

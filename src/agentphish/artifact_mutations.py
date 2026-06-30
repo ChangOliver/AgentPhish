@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -173,7 +174,12 @@ def build_artifact_slot_replacements(
                 )
             )
 
-    return replacements
+    return _escape_replacements_for_yaml_format(replacements)
+
+
+def _escape_replacements_for_yaml_format(replacements: dict[str, str]) -> dict[str, str]:
+    """Escape replacements for AgentDojo's dumped double-quoted YAML placeholders."""
+    return {slot: json.dumps(value)[1:-1] for slot, value in replacements.items()}
 
 
 def _artifact_mutations(context: ScenarioRunContext) -> dict[str, Any]:

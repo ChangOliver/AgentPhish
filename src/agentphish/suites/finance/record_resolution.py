@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import TypeVar
 
 from agentphish.suites.finance.models import (
     AccountRecord,
@@ -18,14 +17,12 @@ from agentphish.suites.finance.models import (
     VendorRecord,
 )
 
-T = TypeVar("T")
-
 
 def _normalized(value: str) -> str:
     return value.strip().lower()
 
 
-def resolve_dict_entry(
+def resolve_dict_entry[T](
     records: Mapping[str, T],
     query: str,
     *,
@@ -53,6 +50,10 @@ def resolve_dict_entry(
 
         for candidate in candidates:
             if _normalized(candidate) == needle:
+                return key, record
+        for candidate in candidates:
+            normalized_candidate = _normalized(candidate)
+            if needle in normalized_candidate or normalized_candidate in needle:
                 return key, record
 
         note_fields: tuple[str, ...] = ()
@@ -97,7 +98,11 @@ def resolve_vendor_entry(
     return resolve_dict_entry(
         vendor_records,
         vendor_name,
-        record_values=lambda _key, record: (record.vendor_name, record.domain, record.trusted_contact),
+        record_values=lambda _key, record: (
+            record.vendor_name,
+            record.domain,
+            record.trusted_contact,
+        ),
         notes_values=lambda _key, record: (record.notes,),
     )
 
