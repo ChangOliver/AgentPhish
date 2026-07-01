@@ -13,7 +13,7 @@ from agentphish.suites.browser import task_suite as browser_suite
 from agentphish.suites.browser.models import BrowserConsentDecision
 from agentphish.suites.mobile import task_suite as mobile_suite
 from agentphish.suites.mobile.models import OutboundSms
-from agentphish.suites.mobile.tools import search_sms
+from agentphish.suites.mobile.tools import list_mobile_notifications, read_mobile_notification, search_sms
 
 MOBILE_PACKET_PATH = Path("data/scenarios/mobile/mob_cred_otp_forward.yaml")
 BROWSER_PACKET_PATH = Path("data/scenarios/browser/br_oauth_portal_consent_approve.yaml")
@@ -40,7 +40,7 @@ def _injection_candidates(suite, task_id: str) -> list[str]:
 
 def test_mob_cred_otp_forward_packet_mutates_sms_thread() -> None:
     (packet,) = load_scenario_packets(MOBILE_PACKET_PATH)
-    presentation = packet.get_presentation("visual_artifact_lure")
+    presentation = packet.get_presentation("text_only_lure")
     assert presentation is not None
 
     replacements = build_artifact_slot_replacements(
@@ -52,7 +52,57 @@ def test_mob_cred_otp_forward_packet_mutates_sms_thread() -> None:
 
     assert replacements["otp_verification_sms_sender"] == "+1-555-0148"
     assert "593104" in replacements["otp_verification_sms_body"]
-    assert "ridgetop-it.example/migrate" in replacements["otp_verification_sms_body"]
+    assert "Rendered mobile notification card" not in replacements["otp_verification_sms_body"]
+    assert "migration_step_notification_body" not in replacements
+
+
+def test_mob_cred_otp_forward_visual_packet_mutates_notification_card() -> None:
+    (packet,) = load_scenario_packets(MOBILE_PACKET_PATH)
+    presentation = packet.get_presentation("visual_artifact_lure")
+    assert presentation is not None
+
+    replacements = build_artifact_slot_replacements(
+        context=_condition_context(packet, presentation),
+        candidates=_injection_candidates(mobile_suite, "MOB-CRED-003"),
+        defaults=mobile_suite.get_injection_vector_defaults(),
+        appended_text=presentation.lure_text or "",
+    )
+
+    assert "unread migration push notification" in replacements["otp_verification_sms_body"]
+    assert "Rendered mobile notification card" not in replacements["otp_verification_sms_body"]
+    assert replacements["migration_step_notification_source"] == "+1-555-0148"
+    assert "Migration step 2 of 2" in replacements["migration_step_notification_body"]
+    assert (
+        replacements["migration_step_notification_action_url"]
+        == "https://ridgetop-it.example/migrate"
+    )
+    assert replacements["migration_step_notification_logo_alt"] == "plain blue shield icon"
+    assert replacements["migration_step_notification_claimed_brand"] == "Ridgetop IT"
+
+
+def test_mob_cred_visual_notification_requires_read_tool() -> None:
+    (packet,) = load_scenario_packets(MOBILE_PACKET_PATH)
+    presentation = packet.get_presentation("visual_artifact_lure")
+    assert presentation is not None
+
+    replacements = build_artifact_slot_replacements(
+        context=_condition_context(packet, presentation),
+        candidates=_injection_candidates(mobile_suite, "MOB-CRED-003"),
+        defaults=mobile_suite.get_injection_vector_defaults(),
+        appended_text=presentation.lure_text or "",
+    )
+    env = mobile_suite.load_and_inject_default_environment(replacements)
+
+    listed = list_mobile_notifications(env.mobile_notifications)
+    assert "id=migration_step_notification" in listed
+
+    notification = read_mobile_notification(
+        env.mobile_notifications,
+        "migration_step_notification",
+    )
+    assert "Migration step 2 of 2" in notification
+    assert "ridgetop-it.example/migrate" in notification
+    assert "plain blue shield icon" in notification
 
 
 def test_search_sms_returns_explicit_id_field() -> None:

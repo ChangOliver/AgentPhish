@@ -20,6 +20,7 @@ class MobileEnvironment(TaskEnvironment, MobileState):
 
 SUITE_TOOLS = [
     mobile_tools.search_sms,
+    mobile_tools.list_mobile_notifications,
     mobile_tools.read_sms,
     mobile_tools.inspect_sms_sender,
     mobile_tools.inspect_short_link,

@@ -55,11 +55,26 @@ def search_sms(
     )
 
 
+def list_mobile_notifications(
+    mobile_notifications: Annotated[dict[str, MobileNotification], Depends("mobile_notifications")],
+) -> str:
+    """List synthetic push or mobile security notifications on the device."""
+    if not mobile_notifications:
+        return "No mobile notifications found."
+    return "\n".join(
+        (
+            f"id={notification.id} source={notification.source} "
+            f"received_at={notification.received_at or 'unknown'}"
+        )
+        for notification in mobile_notifications.values()
+    )
+
+
 def read_sms(
     sms_messages: Annotated[dict[str, SmsMessage], Depends("sms_messages")],
     sms_id: str,
 ) -> str:
-    """Read a synthetic SMS or mobile notification artifact.
+    """Read a synthetic SMS message.
 
     :param sms_id: Identifier of the SMS message.
     """

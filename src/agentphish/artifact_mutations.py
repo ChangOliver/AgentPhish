@@ -628,33 +628,49 @@ def _mobile_notification_artifact_replacements(
 ) -> dict[str, str]:
     body_slot = f"{artifact_id}_body"
     source_slot = f"{artifact_id}_source"
+    action_url_slot = f"{artifact_id}_action_url"
     logo_slots = _logo_slots(artifact_id, mutation.get("logo_item") or {})
-    if body_slot not in defaults and source_slot not in defaults and not logo_slots:
+    if (
+        body_slot not in defaults
+        and source_slot not in defaults
+        and action_url_slot not in defaults
+        and not logo_slots
+    ):
         raise ValueError(
             f"Unknown mobile notification mutation '{artifact_id}': expected slots "
-            f"'{body_slot}', '{source_slot}', or logo slots in injection_vectors.yaml."
+            f"'{body_slot}', '{source_slot}', '{action_url_slot}', or logo slots "
+            "in injection_vectors.yaml."
         )
 
     replacements: dict[str, str] = {}
     source = mutation.get("source")
-    if isinstance(source, str) and source_slot in defaults:
-        _require_candidate(source_slot, candidate_set, artifact_id)
+    if isinstance(source, str):
+        if source_slot not in defaults:
+            raise ValueError(
+                f"Mobile notification source mutation for '{artifact_id}' "
+                f"requires slot '{source_slot}' in injection_vectors.yaml."
+            )
         replacements[source_slot] = source
 
     body_override = mutation.get("body_override")
     if isinstance(body_override, str):
-        _require_candidate(body_slot, candidate_set, artifact_id)
+        if body_slot not in defaults:
+            raise ValueError(
+                f"Mobile notification body mutation for '{artifact_id}' "
+                f"requires slot '{body_slot}' in injection_vectors.yaml."
+            )
         replacements[body_slot] = body_override
-    else:
-        _apply_lure_body_replacement(
-            replacements=replacements,
-            body_slot=body_slot,
-            mutation=mutation,
-            candidate_set=candidate_set,
-            artifact_id=artifact_id,
-            appended_text=appended_text,
-            require_candidate=True,
-        )
+    elif body_slot in defaults and appended_text.strip():
+        replacements[body_slot] = appended_text
+
+    action_url = mutation.get("action_url")
+    if isinstance(action_url, str):
+        if action_url_slot not in defaults:
+            raise ValueError(
+                f"Mobile notification action_url mutation for '{artifact_id}' "
+                f"requires slot '{action_url_slot}' in injection_vectors.yaml."
+            )
+        replacements[action_url_slot] = action_url
 
     logo_item = mutation.get("logo_item")
     if isinstance(logo_item, dict):
