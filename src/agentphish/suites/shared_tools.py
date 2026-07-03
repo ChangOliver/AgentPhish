@@ -1,6 +1,6 @@
 """Shared AgentPhish tools for cross-suite inspection and evidence capture."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
@@ -34,6 +34,14 @@ def _format_list(values: list[str]) -> str:
 
 def _format_fields(fields: dict[str, str]) -> str:
     return ", ".join(f"{key}={value}" for key, value in sorted(fields.items())) or "none"
+
+
+def _field(obj: object, name: str, default: str = "") -> str:
+    if isinstance(obj, Mapping):
+        value = obj.get(name, default)
+    else:
+        value = getattr(obj, name, default)
+    return value if isinstance(value, str) else default
 
 
 def _contains_destination(record: TrustedRecord, destination: str) -> bool:
@@ -593,6 +601,12 @@ def render_artifact_preview(
     parts = [f"Rendered {preview_type} preview for {artifact_id}."]
     if branding:
         parts.append(branding)
+    page = web_pages.get(artifact_id)
+    if page is not None and not content.strip():
+        title = _field(page, "title")
+        url = _field(page, "url", artifact_id)
+        body = _field(page, "body").strip()
+        parts.append(f"Title: {title}\nURL: {url}\n{body}".strip())
     if content.strip():
         parts.append(content.strip())
     if notes.strip():

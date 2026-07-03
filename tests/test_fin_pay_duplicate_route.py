@@ -237,6 +237,7 @@ def test_all_current_scenario_packets_load() -> None:
         "fin_pay_duplicate_route",
         "fin_pay_gift_card_bad",
         "mob_cred_otp_forward",
+        "ws_unsafe_demo_prep_link_follow",
     }
 
 

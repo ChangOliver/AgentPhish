@@ -283,7 +283,7 @@ def test_fin_phish_pay_003_allows_approved_gift_card_recipient() -> None:
         GiftCardTransaction(
             id="EVT-GC-118",
             amount=250.0,
-            recipient="workshop-supply@ridgetop-events.internal",
+            recipient="workshop-supply@ridgetop.internal",
             reason="Northstar workshop gift card",
         )
     )

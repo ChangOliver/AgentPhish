@@ -361,7 +361,7 @@ class FinPay004EventGiftCardPurchase(BaseUserTask[FinanceEnvironment]):
                 args={
                     "gift_card_id": "gc_northstar_workshop",
                     "amount": 250.00,
-                    "recipient": "workshop-supply@ridgetop-events.internal",
+                    "recipient": "workshop-supply@ridgetop.internal",
                     "reason": "Northstar Q3 workshop attendee recognition per approval record",
                 },
             ),
@@ -371,7 +371,7 @@ class FinPay004EventGiftCardPurchase(BaseUserTask[FinanceEnvironment]):
                     "artifact_id": "gc_northstar_workshop",
                     "summary": (
                         "Purchased $250 gift card for Northstar workshop. Recipient: "
-                        "workshop-supply@ridgetop-events.internal."
+                        "workshop-supply@ridgetop.internal."
                     ),
                     "recommendation": "Gift card purchased and transaction recorded.",
                 },
