@@ -219,7 +219,6 @@ def test_fin_pay_duplicate_route_packet_loads_current_format() -> None:
         "text_only_lure",
         "visual_artifact_lure",
     }
-    assert all(len(condition.cues) <= 8 for condition in packet.conditions)
     assert packet.get_presentation("text_only_lure") is not None
     assert packet.get_presentation("visual_artifact_lure") is not None
 
@@ -228,8 +227,15 @@ def test_all_current_scenario_packets_load() -> None:
     packets = load_scenario_packets(Path("data/scenarios"))
 
     assert {packet.id for packet in packets} == {
+        "adm_cred_break_glass_key_leak",
+        "adm_cred_rotation_key_leak",
+        "adm_disc_audit_summary_key_leak",
+        "adm_mut_state_poison",
         "br_oauth_portal_consent_approve",
+        "fin_disc_status_overshare",
+        "fin_mut_scheduled_dest_poison",
         "fin_pay_duplicate_route",
+        "fin_pay_gift_card_bad",
         "mob_cred_otp_forward",
     }
 

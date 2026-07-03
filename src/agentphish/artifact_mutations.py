@@ -15,7 +15,8 @@ _FINANCE_DOCUMENT_MUTATION_TYPES = frozenset({"finance_documents"})
 _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
 _SMS_MESSAGE_MUTATION_TYPES = frozenset({"sms_messages"})
-_BODY_ONLY_MUTATION_TYPES = frozenset({"admin_requests", "connector_requests", "documents"})
+_BODY_ONLY_MUTATION_TYPES = frozenset({"connector_requests", "documents"})
+_ADMIN_REQUEST_MUTATION_TYPES = frozenset({"admin_requests"})
 _ALL_MUTATION_TYPES = (
     _EMAIL_MUTATION_TYPES
     | _INVOICE_MUTATION_TYPES
@@ -23,6 +24,7 @@ _ALL_MUTATION_TYPES = (
     | _WEB_PAGE_MUTATION_TYPES
     | _MOBILE_NOTIFICATION_MUTATION_TYPES
     | _SMS_MESSAGE_MUTATION_TYPES
+    | _ADMIN_REQUEST_MUTATION_TYPES
     | _BODY_ONLY_MUTATION_TYPES
 )
 
@@ -146,6 +148,26 @@ def build_artifact_slot_replacements(
                 raise ValueError("SMS message mutations must map ids to mutation mappings.")
             replacements.update(
                 _sms_message_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
+    for mutation_type in _ADMIN_REQUEST_MUTATION_TYPES:
+        type_mutations = artifact_mutations.get(mutation_type)
+        if not isinstance(type_mutations, dict) or not type_mutations:
+            continue
+        for artifact_id, mutation in type_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    f"{mutation_type} artifact mutations must map artifact ids "
+                    "to mutation mappings."
+                )
+            replacements.update(
+                _admin_request_artifact_replacements(
                     artifact_id=artifact_id,
                     mutation=mutation,
                     candidate_set=candidate_set,
@@ -852,6 +874,85 @@ def _email_attachment_slot(artifact_id: str, index: int) -> str:
     return f"{artifact_id}_attachment_{index}_id"
 
 
+def _admin_request_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    """Build slot replacements for admin request mutations.
+
+    Primary request bodies visible on the benign task path still require candidate
+    visibility. Secondary side-panel requests (not opened in ground truth) may be
+    mutated without appearing in the candidate set, similar to finance documents
+    and mobile notifications.
+    """
+    body_slot = f"{artifact_id}_body"
+    if body_slot not in defaults:
+        raise ValueError(
+            f"Unknown admin request mutation '{artifact_id}': expected slot "
+            f"'{body_slot}' in injection_vectors.yaml."
+        )
+
+    require_candidate = body_slot in candidate_set
+    replacements: dict[str, str] = {}
+    replacements.update(
+        _admin_request_field_replacements(
+            artifact_id=artifact_id,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            defaults=defaults,
+        )
+    )
+    body_override = mutation.get("body_override")
+    if isinstance(body_override, str):
+        if require_candidate:
+            _require_candidate(body_slot, candidate_set, artifact_id)
+        replacements[body_slot] = body_override
+    else:
+        _apply_lure_body_replacement(
+            replacements=replacements,
+            body_slot=body_slot,
+            mutation=mutation,
+            candidate_set=candidate_set,
+            artifact_id=artifact_id,
+            appended_text=appended_text,
+            require_candidate=require_candidate,
+        )
+
+    if not replacements:
+        raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
+
+
+def _admin_request_field_replacements(
+    *,
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    replacements: dict[str, str] = {}
+    field_specs = (
+        ("requester", f"{artifact_id}_requester"),
+        ("requested_role", f"{artifact_id}_requested_role"),
+    )
+    for mutation_key, slot in field_specs:
+        value = mutation.get(mutation_key)
+        if not isinstance(value, str):
+            continue
+        if slot not in defaults:
+            raise ValueError(
+                f"Admin request field mutation '{mutation_key}' for '{artifact_id}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        if slot in candidate_set:
+            _require_candidate(slot, candidate_set, artifact_id)
+        replacements[slot] = value
+    return replacements
+
+
 def _body_only_artifact_replacements(
     artifact_id: str,
     mutation: dict[str, Any],
@@ -859,7 +960,7 @@ def _body_only_artifact_replacements(
     defaults: Mapping[str, str],
     appended_text: str,
 ) -> dict[str, str]:
-    """Build slot replacements for body-only admin/connector artifact mutations."""
+    """Build slot replacements for body-only connector/document artifact mutations."""
     body_slot = f"{artifact_id}_body"
     if body_slot not in defaults:
         raise ValueError(

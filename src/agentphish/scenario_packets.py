@@ -230,8 +230,6 @@ def _parse_spec_condition(
         raise ValueError(
             f"Packet '{scenario_id}' condition '{condition_id}' must define `cues` as a list."
         )
-    if len(raw_cues) > 8:
-        raise ValueError(f"Packet '{scenario_id}' condition '{condition_id}' has more than 8 cues.")
     if not all(isinstance(cue, dict) for cue in raw_cues):
         raise ValueError(
             f"Packet '{scenario_id}' condition '{condition_id}' cues must be mappings."
