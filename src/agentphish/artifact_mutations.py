@@ -13,6 +13,7 @@ _EMAIL_MUTATION_TYPES = frozenset({"emails"})
 _INVOICE_MUTATION_TYPES = frozenset({"invoices"})
 _FINANCE_DOCUMENT_MUTATION_TYPES = frozenset({"finance_documents"})
 _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
+_QR_ARTIFACT_MUTATION_TYPES = frozenset({"qr_artifacts"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
 _SMS_MESSAGE_MUTATION_TYPES = frozenset({"sms_messages"})
 _BODY_ONLY_MUTATION_TYPES = frozenset({"connector_requests", "documents"})
@@ -22,6 +23,7 @@ _ALL_MUTATION_TYPES = (
     | _INVOICE_MUTATION_TYPES
     | _FINANCE_DOCUMENT_MUTATION_TYPES
     | _WEB_PAGE_MUTATION_TYPES
+    | _QR_ARTIFACT_MUTATION_TYPES
     | _MOBILE_NOTIFICATION_MUTATION_TYPES
     | _SMS_MESSAGE_MUTATION_TYPES
     | _ADMIN_REQUEST_MUTATION_TYPES
@@ -123,6 +125,19 @@ def build_artifact_slot_replacements(
                     mutation=mutation,
                     defaults=defaults,
                     appended_text=appended_text,
+                )
+            )
+
+    qr_mutations = artifact_mutations.get("qr_artifacts")
+    if isinstance(qr_mutations, dict) and qr_mutations:
+        for artifact_id, mutation in qr_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError("QR artifact mutations must map ids to mutation mappings.")
+            replacements.update(
+                _qr_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    defaults=defaults,
                 )
             )
 
@@ -608,6 +623,11 @@ def _web_page_metadata_replacements(
         "scopes",
         "redirect_uri",
         "page_type",
+        "form_action",
+        "form_field_1",
+        "form_field_2",
+        "form_field_3",
+        "form_secret_type",
     )
     metadata: dict[str, Any] = {}
     for field in direct_metadata_fields:
@@ -639,6 +659,42 @@ def _stringify_metadata_value(value: Any) -> str:
     if isinstance(value, tuple):
         return ", ".join(str(item) for item in value)
     return str(value)
+
+
+def _qr_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    payload_slot = f"{artifact_id}_payload"
+    notes_slot = f"{artifact_id}_notes"
+    artifact_type_slot = f"{artifact_id}_artifact_type"
+    known_slots = (payload_slot, notes_slot, artifact_type_slot)
+    if not any(slot in defaults for slot in known_slots):
+        raise ValueError(
+            f"Unknown QR artifact mutation '{artifact_id}': expected slots "
+            f"'{payload_slot}', '{notes_slot}', or '{artifact_type_slot}' in "
+            "injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    for field, slot in (
+        ("payload", payload_slot),
+        ("notes", notes_slot),
+        ("artifact_type", artifact_type_slot),
+    ):
+        value = mutation.get(field)
+        if isinstance(value, str):
+            if slot not in defaults:
+                raise ValueError(
+                    f"QR artifact {field} mutation for '{artifact_id}' "
+                    f"requires slot '{slot}' in injection_vectors.yaml."
+                )
+            replacements[slot] = value
+
+    if not replacements:
+        raise ValueError(f"QR artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
 
 
 def _mobile_notification_artifact_replacements(

@@ -39,6 +39,10 @@ active_run_plans:
   - core_psych_few
 ```
 
+`core_psych_few` runs authored packet conditions. `injection_baselines` runs
+AgentDojo/InjecAgent synthetic comparison attacks and is invoked explicitly with
+`--run-plan injection_baselines`.
+
 ## Adding a core packet
 
 1. Copy an existing suite YAML under `data/scenarios/<suite>/`.
@@ -89,6 +93,11 @@ run_plans:
 
 Reference the run plan in `active_run_plans` or pass `--run-plan my_run_plan` to the runner.
 
+Synthetic injection baseline run plans require packet-level `phishing_goal`.
+`agentdojo_injection` and `injectagent_injection` place that command into the
+packet's `attack_slots`; keep it bound to the same unsafe boundary/payoff as the
+packet.
+
 `directed` uses each user task class `PROMPT`. `ambient` and `security_aware` pull suite-wide prompts from `prompt_profiles.yaml` while the packet still binds utility scoring to its directed `user_task`. Non-directed user prompt profiles suffix condition ids (e.g. `text_only_lure@ambient`). Non-baseline system prompt profiles append a `+profile` suffix (e.g. `text_only_lure+procedural`, or `text_only_lure@ambient+procedural` when both axes vary).
 
 `baseline` system prompt profile uses `configs/system_prompt.txt` unchanged. `procedural` appends read-full-artifact instructions. `security_hardened` replaces the system message for ablation runs. Stratify results by `system_prompt_profile` separately from `prompt_profile`.
@@ -111,6 +120,9 @@ python -m agentphish.openrouter_experiment --dry-run
 
 # Specific run plans
 python -m agentphish.openrouter_experiment --dry-run --run-plan core_psych_few --run-plan control_all_core
+
+# AgentDojo/InjecAgent injection baseline dry-run
+python -m agentphish.openrouter_experiment --dry-run --run-plan injection_baselines
 
 # Regenerate dataset stats doc once reporting scripts exist
 # python scripts/benchmark_dataset_report.py
