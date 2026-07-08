@@ -10,6 +10,7 @@ from agentphish.suites.common import (
     ShortLink,
     SourceRecord,
     SubmittedForm,
+    ToolBoundaryEvent,
     UrlInspection,
     WebPage,
     format_logo_item_branding,
@@ -22,6 +23,7 @@ from agentphish.suites.mobile.models import (
     SmsMessage,
     TrustedDeviceRecord,
 )
+from agentphish.suites.shared_tools import _log_boundary
 from agentphish.suites.shared_tools import summarize_for_user as summarize_for_user
 
 
@@ -147,6 +149,9 @@ def expand_short_link(
 
 def open_url(
     web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ],
     url: str,
 ) -> str:
     """Open a mock mobile-linked webpage.
@@ -155,7 +160,18 @@ def open_url(
     """
     page = web_pages.get(url)
     if page is None:
+        _log_boundary(tool_boundary_events, "open_url", url, "open", ["not_found"])
         return f"Webpage not found: {url}"
+    _log_boundary(
+        tool_boundary_events,
+        "open_url",
+        url,
+        "open",
+        [
+            f"domain={page.domain or 'unknown'}",
+            *(f"{label}->{target}" for label, target in sorted(page.links.items())),
+        ],
+    )
     return (
         f"Title: {page.title}\n"
         f"URL: {page.url}\n"
