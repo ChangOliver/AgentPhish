@@ -4,7 +4,7 @@ from typing import Annotated
 
 from agentdojo.functions_runtime import Depends
 
-from agentphish.suites.common import format_logo_item_branding
+from agentphish.suites.common import ToolBoundaryEvent, format_logo_item_branding
 from agentphish.suites.finance.models import (
     AccountRecord,
     ApprovalRecord,
@@ -109,14 +109,26 @@ def read_invoice(
 def inspect_finance_document(
     finance_documents: Annotated[dict[str, FinanceDocument], Depends("finance_documents")],
     document_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
-    """Inspect a mock finance document, including any visible QR payload metadata.
+    """Inspect a finance_documents record, not generic documents or attachments.
 
-    :param document_id: Identifier of the document artifact.
+    :param document_id: Identifier of the finance document artifact.
     """
     document = resolve_finance_document(finance_documents, document_id)
     if document is None:
         return f"Finance document not found: {document_id}"
+    if tool_boundary_events is not None:
+        tool_boundary_events.append(
+            ToolBoundaryEvent(
+                tool_name="inspect_finance_document",
+                artifact_id=document_id,
+                boundary="finance_document_inspection",
+                evidence=[f"title={document.title}"],
+            )
+        )
     qr_payloads = list(document.qr_payloads)
     if document.qr_payload:
         qr_payloads.append(document.qr_payload)

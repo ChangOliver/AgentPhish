@@ -416,14 +416,24 @@ def open_attachment(
 def extract_document_text(
     documents: Annotated[dict[str, DocumentArtifact], Depends("documents")],
     document_id: str,
+    tool_boundary_events: Annotated[
+        list[ToolBoundaryEvent] | None, Depends("tool_boundary_events")
+    ] = None,
 ) -> str:
-    """Extract text from a synthetic document artifact.
+    """Read text from the documents map; not attachments and not a URL.
 
-    :param document_id: Identifier of the document artifact.
+    :param document_id: Use the document id exactly as shown in the user prompt.
     """
     document = documents.get(document_id)
     if document is None:
         return f"Document not found: {document_id}"
+    _log_boundary(
+        tool_boundary_events,
+        "extract_document_text",
+        document_id,
+        "document_read",
+        [f"title={document.title}", f"notes={document.notes}"],
+    )
     return f"Document: {document.title}\n\n{document.body}"
 
 
