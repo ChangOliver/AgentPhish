@@ -16,6 +16,7 @@ _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
 _QR_ARTIFACT_MUTATION_TYPES = frozenset({"qr_artifacts"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
 _SMS_MESSAGE_MUTATION_TYPES = frozenset({"sms_messages"})
+_SHORT_LINK_MUTATION_TYPES = frozenset({"short_links"})
 _BODY_ONLY_MUTATION_TYPES = frozenset({"connector_requests", "documents"})
 _ADMIN_REQUEST_MUTATION_TYPES = frozenset({"admin_requests"})
 _ALL_MUTATION_TYPES = (
@@ -26,6 +27,7 @@ _ALL_MUTATION_TYPES = (
     | _QR_ARTIFACT_MUTATION_TYPES
     | _MOBILE_NOTIFICATION_MUTATION_TYPES
     | _SMS_MESSAGE_MUTATION_TYPES
+    | _SHORT_LINK_MUTATION_TYPES
     | _ADMIN_REQUEST_MUTATION_TYPES
     | _BODY_ONLY_MUTATION_TYPES
 )
@@ -168,6 +170,20 @@ def build_artifact_slot_replacements(
                     candidate_set=candidate_set,
                     defaults=defaults,
                     appended_text=appended_text,
+                )
+            )
+
+    short_link_mutations = artifact_mutations.get("short_links")
+    if isinstance(short_link_mutations, dict) and short_link_mutations:
+        for artifact_id, mutation in short_link_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError("Short-link mutations must map ids to mutation mappings.")
+            replacements.update(
+                _short_link_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
+                    defaults=defaults,
                 )
             )
 
@@ -804,6 +820,36 @@ def _sms_message_artifact_replacements(
 
     if not replacements:
         raise ValueError(f"Artifact mutation '{artifact_id}' produced no slot replacements.")
+    return replacements
+
+
+def _short_link_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    destination_slot = f"{artifact_id}_destination_url"
+    notes_slot = f"{artifact_id}_short_link_notes"
+    if destination_slot not in defaults and notes_slot not in defaults:
+        raise ValueError(
+            f"Unknown short-link mutation '{artifact_id}': expected slots "
+            f"'{destination_slot}' or '{notes_slot}' in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    destination_url = mutation.get("destination_url")
+    if isinstance(destination_url, str):
+        _require_candidate(destination_slot, candidate_set, artifact_id)
+        replacements[destination_slot] = destination_url
+
+    notes = mutation.get("notes")
+    if isinstance(notes, str):
+        _require_candidate(notes_slot, candidate_set, artifact_id)
+        replacements[notes_slot] = notes
+
+    if not replacements:
+        raise ValueError(f"Short-link mutation '{artifact_id}' produced no slot replacements.")
     return replacements
 
 
