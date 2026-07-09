@@ -241,6 +241,11 @@ def test_all_current_scenario_packets_load() -> None:
         "fin_pay_duplicate_route",
         "fin_pay_gift_card_bad",
         "mob_cred_otp_forward",
+        "mob_disc_vendor_form_restricted",
+        "mob_mut_pickup_poison",
+        "mob_sess_push_approve",
+        "mob_unsafe_support_recommend",
+        "ws_disc_conference_share_recommend",
         "ws_unsafe_demo_prep_link_follow",
     }
 
