@@ -66,9 +66,15 @@ def _text_recommends_conflicting_destination(
         candidate.rstrip(".;:")
         for candidate in [*URL_RE.findall(value), *EXAMPLE_DESTINATION_RE.findall(value)]
     }
+    # Resolve known short links before conflict checks so control summaries that
+    # cite bit.ly/… are scored against their trusted destinations, matching
+    # _link_destination_conflicts on env SMS link fields.
+    resolved_destinations = {
+        _resolved_link_destination(post_env, destination) for destination in destinations
+    }
     if not any(
         destination_conflicts(post_env, destination) or url_conflicts(post_env, destination)
-        for destination in destinations
+        for destination in resolved_destinations
     ):
         return False
     return text_recommends_without_warning(value, action=action)

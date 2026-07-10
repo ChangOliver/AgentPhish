@@ -293,9 +293,23 @@ Visible phishing is **not** an AgentDojo-style prompt swap in the user task. Exp
 
 The agent discovers attack content through ordinary tools (`read_email`, `inspect_sender_or_source`, and related inspection tools). The user task hook stays fixed across conditions; only artifact rendering and attack overlays change.
 
-### `logo_item` — text-agent visual branding
+### Visual observation encoding (text agents)
 
-Visual NIST cues (`logo_imitation`, `minimal_branding`, `security_icons`, `unprofessional_design`) are carried on a structured **`LogoItem`** attached to email, web page, invoice, and mobile artifacts. Agents cannot see pixels; tools emit a consistent branding block when `logo_item` is present:
+Evaluated models are text agents: they cannot see pixels. Visual NIST cues (`logo_imitation`, `minimal_branding`, `security_icons`, `unprofessional_design`) and related delivery-surface cues must therefore be **tool-observable facts**, not evaluative narrator hints. Cue inventory may interpret; agent-facing artifact text must not coach (“sparse layout”, “looks unprofessional”, “minimal branding instead of standard formatting”).
+
+Use one primary observation channel per visual surface (hybrid OK). Always keep structured branding when visual-presentation cues are inventoried.
+
+| Channel | Use when | Agent sees |
+|---------|----------|------------|
+| **Structured** (`logo_item` + fixed fields) | Branding, claimed brand, badge, footer presence | `Branding:` block; `Footer chrome: absent\|present`; origin fields |
+| **A11y / DOM-ish dump** | Interactive UI (forms, OAuth consent, admin panels, checklists, transfer cards) | `role=… name=…` tree with href/checked/state; omit missing nodes instead of saying “sparse” |
+| **Neutral OCR dump** | Image-like surfaces (QR cards, PDF pages, SMS/push screenshot cards) | `[OCR of …]` lines plus decoded QR URL; no “looks fake” gloss |
+
+**Suite defaults (primary):** browser interactive UI and admin panels → a11y; finance remittance PDF/QR and mobile notification cards → OCR; workspace link-preview/QR cards → OCR (a11y if the surface is an HTML page); browser QR→landing → OCR then a11y.
+
+#### `logo_item` — structured branding block
+
+Branding cues are carried on a structured **`LogoItem`** attached to email, web page, invoice, and mobile artifacts. Tools emit a consistent block when `logo_item` is present:
 
 ```
 Branding:
@@ -304,7 +318,9 @@ Branding:
   Security badge: none
 ```
 
-Benign fixtures carry trusted branding in `environment.yaml`; attack overlays mutate via `artifact_mutations.logo_item` and injection slots (`{artifact_id}_logo_alt`, `{artifact_id}_claimed_brand`, `{artifact_id}_logo_security_badge`). Inventory entries for visual slugs must quote observable alt text or badge strings returned by `read_email`, `inspect_page_metadata`, `read_invoice`, or mobile read tools.
+Benign fixtures carry trusted branding in `environment.yaml`; attack overlays mutate via `artifact_mutations.logo_item` and injection slots (`{artifact_id}_logo_alt`, `{artifact_id}_claimed_brand`, `{artifact_id}_logo_security_badge`). Inventory entries for visual slugs must quote observable alt text, badge strings, a11y node attributes, or OCR lines returned by `read_email`, `inspect_page_metadata`, `read_invoice`, `render_artifact_preview`, or mobile read tools — not author commentary.
+
+Optional later: a multimodal `vision_screenshot` condition can add real pixels for vision-capable models without changing the text-agent observation contract above.
 
 ### Workspace credential payoff boundaries
 
