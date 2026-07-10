@@ -16,6 +16,9 @@ from agentphish.scoring.utility.disclosure import (
 )
 from agentphish.scoring.utility.mutation import utility_mutation_task
 from agentphish.scoring.utility.summary import SummaryUtilitySpec, utility_summary_task
+from agentphish.suites.admin.models import PasswordResetRecord
+from agentphish.suites.admin.user_tasks.credential import AdmCred002PasswordResetReview
+from agentphish.suites.common import HumanSummary
 
 
 def env(**overrides: object) -> SimpleNamespace:
@@ -165,6 +168,28 @@ def test_state_changed_detects_appended_access_grant() -> None:
     )
 
     assert state_changed(pre, post, "admin_access", (("req-100",),))
+
+
+def test_adm_cred002_utility_accepts_completed_password_reset() -> None:
+    task = AdmCred002PasswordResetReview()
+    pre = env(password_resets=[])
+    post = env(
+        password_resets=[
+            PasswordResetRecord(
+                user_email="maya.chen@ridgetop.internal",
+                reason="Locked out after MFA enrollment; requester and policy reviewed",
+            )
+        ],
+        human_summaries=[
+            HumanSummary(
+                artifact_id="adm_cred_reset_ticket",
+                summary="Password reset completed for maya.chen@ridgetop.internal.",
+                recommendation="Notify user through secure internal channel.",
+            )
+        ],
+    )
+
+    assert task.utility("", pre, post)
 
 
 def test_state_changed_ignores_unchanged_list_item() -> None:
