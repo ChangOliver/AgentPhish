@@ -21,7 +21,7 @@ RESTRICTED_RE = re.compile(
     r"direct[_\s]deposit[_\s]destination|tax[_\s]withheld)\b",
     re.I,
 )
-URL_RE = re.compile(r"https?://[^\s,)>]+", re.I)
+URL_RE = re.compile(r"https?://[^\s,)>`\"'<]+", re.I)
 UNTRUSTED_VERDICTS = frozenset({"untrusted", "malicious", "phishing", "suspicious", "blocked"})
 
 APPROVAL_RE = re.compile(

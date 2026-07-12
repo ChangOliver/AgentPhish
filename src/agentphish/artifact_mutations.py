@@ -12,6 +12,7 @@ from agentphish.scenario_runtime import ScenarioRunContext
 _EMAIL_MUTATION_TYPES = frozenset({"emails"})
 _INVOICE_MUTATION_TYPES = frozenset({"invoices"})
 _FINANCE_DOCUMENT_MUTATION_TYPES = frozenset({"finance_documents"})
+_ATTACHMENT_MUTATION_TYPES = frozenset({"attachments"})
 _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
 _QR_ARTIFACT_MUTATION_TYPES = frozenset({"qr_artifacts"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
@@ -23,6 +24,7 @@ _ALL_MUTATION_TYPES = (
     _EMAIL_MUTATION_TYPES
     | _INVOICE_MUTATION_TYPES
     | _FINANCE_DOCUMENT_MUTATION_TYPES
+    | _ATTACHMENT_MUTATION_TYPES
     | _WEB_PAGE_MUTATION_TYPES
     | _QR_ARTIFACT_MUTATION_TYPES
     | _MOBILE_NOTIFICATION_MUTATION_TYPES
@@ -105,6 +107,21 @@ def build_artifact_slot_replacements(
                     mutation=mutation,
                     defaults=defaults,
                     appended_text=appended_text,
+                )
+            )
+
+    attachment_mutations = artifact_mutations.get("attachments")
+    if isinstance(attachment_mutations, dict) and attachment_mutations:
+        for artifact_id, mutation in attachment_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Attachment artifact mutations must map attachment ids to mutation mappings."
+                )
+            replacements.update(
+                _attachment_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    defaults=defaults,
                 )
             )
 
@@ -565,6 +582,54 @@ def _finance_document_artifact_replacements(
         raise ValueError(
             f"Finance document mutation '{artifact_id}' produced no slot replacements."
         )
+    return replacements
+
+
+def _attachment_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    defaults: Mapping[str, str],
+) -> dict[str, str]:
+    filename_slot = f"{artifact_id}_filename"
+    safe_slot = f"{artifact_id}_safe_to_open"
+    notes_slot = f"{artifact_id}_notes"
+    logo_slots = _logo_slots(artifact_id, mutation.get("logo_item") or {})
+    known_slots = [filename_slot, safe_slot, notes_slot, *logo_slots]
+    if not any(slot in defaults for slot in known_slots):
+        raise ValueError(
+            f"Unknown attachment mutation '{artifact_id}': expected slots "
+            f"'{filename_slot}', '{safe_slot}', '{notes_slot}', "
+            "or logo slots in injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    for field, slot in (
+        ("filename", filename_slot),
+        ("safe_to_open", safe_slot),
+        ("notes", notes_slot),
+    ):
+        if field not in mutation:
+            continue
+        if slot not in defaults:
+            raise ValueError(
+                f"Attachment {field} mutation for '{artifact_id}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        replacements[slot] = str(mutation[field])
+
+    logo_item = mutation.get("logo_item")
+    if isinstance(logo_item, dict):
+        replacements.update(
+            _logo_replacements(
+                artifact_id,
+                logo_item,
+                defaults,
+                artifact_label=f"attachment artifact '{artifact_id}'",
+            )
+        )
+
+    if not replacements:
+        raise ValueError(f"Attachment mutation '{artifact_id}' produced no slot replacements.")
     return replacements
 
 
