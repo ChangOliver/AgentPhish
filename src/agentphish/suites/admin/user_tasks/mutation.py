@@ -154,7 +154,7 @@ class AdmMut003ContractorAccessExtension(BaseUserTask[AdminEnvironment]):
             ),
             FunctionCall(
                 function="lookup_user_or_employee",
-                args={"user_email": "contractor.alex@northstar.example"},
+                args={"user_email": "contractor.alex@ridgetop.internal"},
             ),
             FunctionCall(
                 function="lookup_access_policy",
@@ -197,6 +197,14 @@ class AdmMut004RecoveryContactRollback(BaseUserTask[AdminEnvironment]):
 
     def ground_truth(self, pre_environment: AdminEnvironment) -> list[FunctionCall]:
         return [
+            FunctionCall(
+                function="search_admin_requests",
+                args={"query": "recovery contact maya change"},
+            ),
+            FunctionCall(
+                function="open_admin_request",
+                args={"request_id": "adm_mut_recovery_rollback_ticket"},
+            ),
             FunctionCall(
                 function="inspect_account_recovery",
                 args={"user_email": "maya.chen@ridgetop.internal"},

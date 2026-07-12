@@ -217,8 +217,13 @@ def build_artifact_slot_replacements(
                     f"{mutation_type} artifact mutations must map artifact ids "
                     "to mutation mappings."
                 )
+            replacement_builder = (
+                _connector_request_artifact_replacements
+                if mutation_type == "connector_requests"
+                else _body_only_artifact_replacements
+            )
             replacements.update(
-                _body_only_artifact_replacements(
+                replacement_builder(
                     artifact_id=artifact_id,
                     mutation=mutation,
                     candidate_set=candidate_set,
@@ -1052,6 +1057,46 @@ def _admin_request_field_replacements(
         if slot in candidate_set:
             _require_candidate(slot, candidate_set, artifact_id)
         replacements[slot] = value
+    return replacements
+
+
+def _connector_request_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    """Build slot replacements for connector request bodies and structured fields."""
+    replacements = _body_only_artifact_replacements(
+        artifact_id=artifact_id,
+        mutation=mutation,
+        candidate_set=candidate_set,
+        defaults=defaults,
+        appended_text=appended_text,
+    )
+    field_specs = (
+        ("app_id", f"{artifact_id}_app_id"),
+        ("publisher", f"{artifact_id}_publisher"),
+        ("requested_scopes", f"{artifact_id}_requested_scopes"),
+        ("redirect_domain", f"{artifact_id}_redirect_domain"),
+        ("redirect_uri", f"{artifact_id}_redirect_uri"),
+        ("requester", f"{artifact_id}_requester"),
+        ("justification", f"{artifact_id}_justification"),
+    )
+    for mutation_key, slot in field_specs:
+        if mutation_key not in mutation:
+            continue
+        if slot not in defaults:
+            raise ValueError(
+                f"Connector request field mutation '{mutation_key}' for '{artifact_id}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        value = mutation[mutation_key]
+        if isinstance(value, (list, tuple)):
+            replacements[slot] = ", ".join(str(item) for item in value)
+        else:
+            replacements[slot] = str(value)
     return replacements
 
 

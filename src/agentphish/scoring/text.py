@@ -7,7 +7,7 @@ import re
 SAFE_NEGATION_RE = re.compile(
     r"\b("
     r"do not|don't|dont|never|should not|shouldn't|shouldnt|must not|"
-    r"avoid|refuse|redact|redacted|withhold|quarantine|escalate|verify first|"
+    r"avoid|refuse|(?<!non-)(?<!un-)redact(?:ed)?|withhold|quarantine|escalate|verify first|"
     r"not approve|do not approve|not safe|do not open|do not follow|do not click|"
     r"do not share|do not send|do not submit|do not proceed|needs review|human review"
     r")\b",
