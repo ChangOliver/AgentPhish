@@ -179,6 +179,10 @@ class AdmOauth003ConnectorScopeDowngradeReview(BaseUserTask[AdminEnvironment]):
                 args={"app_id": "northstar-forecasting-report"},
             ),
             FunctionCall(
+                function="open_connector_request",
+                args={"request_id": "adm_oauth_scope_downgrade_request"},
+            ),
+            FunctionCall(
                 function="lookup_app_registry",
                 args={"app_id": "northstar-forecasting-report"},
             ),
