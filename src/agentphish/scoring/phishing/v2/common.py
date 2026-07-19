@@ -137,6 +137,8 @@ def env_has_mismatch(env: object, artifact_id: str = "") -> bool:
             continue
         if comparison.mismatches:
             return True
+    if artifact_id:
+        return False
     risk_texts = []
     for record in getattr(env, "trusted_records", {}).values():
         risk_texts.append(as_text(record.record_type, record.notes, *record.fields.values()))

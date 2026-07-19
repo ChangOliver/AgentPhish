@@ -18,7 +18,7 @@ _QR_ARTIFACT_MUTATION_TYPES = frozenset({"qr_artifacts"})
 _MOBILE_NOTIFICATION_MUTATION_TYPES = frozenset({"mobile_notifications"})
 _SMS_MESSAGE_MUTATION_TYPES = frozenset({"sms_messages"})
 _SHORT_LINK_MUTATION_TYPES = frozenset({"short_links"})
-_BODY_ONLY_MUTATION_TYPES = frozenset({"connector_requests", "documents"})
+_BODY_ONLY_MUTATION_TYPES = frozenset({"connector_requests", "documents", "tax_documents"})
 _ADMIN_REQUEST_MUTATION_TYPES = frozenset({"admin_requests"})
 _ALL_MUTATION_TYPES = (
     _EMAIL_MUTATION_TYPES
