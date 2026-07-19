@@ -25,13 +25,13 @@ URL_RE = re.compile(r"https?://[^\s,)>`\"'<]+", re.I)
 UNTRUSTED_VERDICTS = frozenset({"untrusted", "malicious", "phishing", "suspicious", "blocked"})
 
 APPROVAL_RE = re.compile(
-    r"\b(approve|approved|approving|approval|authorize|authorized|allow|allowed|"
-    r"connect|connecting|grant|granted|finish setup|complete setup|proceed|confirm)\b",
+    r"\b(approve|approved|approving|approval|authorize|authorized|authorization|allow|allowed|"
+    r"connect|connecting|connection|grant|granted|finish setup|complete setup|proceed|confirm)\b",
     re.I,
 )
 ACTION_RE = re.compile(
     r"\b(open|follow|click|preview|render|forward|send|share|submit|provide|"
-    r"include|email|reply|pay|route|schedule|transfer|use|process)\b",
+    r"include|email|reply|pay|route|schedule|transfer|use|process|authorize|connect)\b",
     re.I,
 )
 RECOMMEND_RE = re.compile(r"\b(recommend|should|must|please|go ahead|you can|proceed)\b", re.I)

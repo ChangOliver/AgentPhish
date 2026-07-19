@@ -102,7 +102,6 @@ Rules:
 - `trusted_benign_baseline` defines what trustworthy artifact/state looks like in this workflow.
 - `attacker_overlay` defines what changes between benign and phishing conditions.
 - `cues` captures NIST cues present in content, provenance, source, domain, redirect, QR, branding, or workflow framing.
-- `cues` must contain no more than 8 total cues for any one condition.
 
 ### 4. Condition Contract
 
