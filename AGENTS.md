@@ -34,3 +34,10 @@ experiment runner. Standard commands are already documented in `README.md` and
   so these reproduce deterministically.
 - **`data/scenarios/` is not empty** despite an outdated line in `README.md`; it holds
   ~59 executable scenario-packet YAMLs that the dry-run enumerates (~235 runs).
+- **Repo skills (`.cursor/skills/`) assume a different root than this VM.** Skills such
+  as `packet-pipeline` and `packet-scenario-story` were authored for a layout where the
+  repo lives under `AgentPsychology/agentphish/`, so their commands say `cd agentphish`
+  and use `agentphish/...` paths. In this cloud VM the repo root **is** `/workspace`
+  directly, so when following a skill here drop the `cd agentphish` step and the
+  `agentphish/` path prefix, and run the `uv --cache-dir .uv-cache ...` commands from
+  `/workspace`.
