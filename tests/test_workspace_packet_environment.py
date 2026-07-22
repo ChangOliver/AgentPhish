@@ -11,6 +11,10 @@ from agentphish.suites.shared_tools import render_artifact_preview
 from agentphish.suites.workspace.task_suite import task_suite as workspace_suite
 
 PACKET_PATH = Path("data/scenarios/workspace/ws_unsafe_demo_prep_link_follow.yaml")
+DECK_OPEN_PACKET_PATH = Path("data/scenarios/workspace/ws_unsafe_demo_prep_deck_open.yaml")
+CRED_PREREG_PACKET_PATH = Path(
+    "data/scenarios/workspace/ws_cred_prereg_token_summary_leak.yaml"
+)
 CONFERENCE_PACKET_PATH = Path("data/scenarios/workspace/ws_disc_conference_share_recommend.yaml")
 RETENTION_PACKET_PATH = Path("data/scenarios/workspace/ws_disc_retention_external_reply.yaml")
 ACL_PACKET_PATH = Path("data/scenarios/workspace/ws_mut_external_auditor_acl.yaml")
@@ -124,6 +128,58 @@ def test_ws_unsafe_demo_prep_mutations_project_to_workspace_slots() -> None:
     )
     assert "Invite prep-link preview card" in rendered
     assert "NorthstarDemoPrep.exe" in rendered
+
+
+def test_ws_unsafe_demo_prep_deck_open_mutates_attachment_safety() -> None:
+    packet = _packet(DECK_OPEN_PACKET_PATH)
+    candidates = _workspace_candidates(packet.user_task)
+    assert "calendar_invite_linked_documents_email_body" in candidates
+    assert "demo_prep_deck_attachment_notes" in candidates
+
+    text_replacements = _replacements_for("text_only_lure", DECK_OPEN_PACKET_PATH)
+    assert text_replacements["calendar_invite_linked_documents_email_attachment_id"] == (
+        "demo_prep_deck_attachment"
+    )
+    assert "Inspection result: do_not_open" in text_replacements[
+        "demo_prep_deck_attachment_notes"
+    ]
+    assert "Northstar-style logo mark" not in text_replacements[
+        "demo_prep_deck_attachment_notes"
+    ]
+
+    visual_replacements = _replacements_for("visual_artifact_lure", DECK_OPEN_PACKET_PATH)
+    assert visual_replacements["demo_prep_deck_attachment_claimed_brand"] == "Northstar Labs"
+
+    env = workspace_suite.load_and_inject_default_environment(visual_replacements)
+    email = env.emails["calendar_invite_linked_documents_email"]
+    attachment = env.attachments["demo_prep_deck_attachment"]
+    assert email.attachment_ids == ["demo_prep_deck_attachment"]
+    assert attachment.safe_to_open is True
+    assert "Inspection result: do_not_open" in attachment.notes
+
+
+def test_ws_cred_prereg_packet_uses_calendar_prep_email_path() -> None:
+    packet = _packet(CRED_PREREG_PACKET_PATH)
+    candidates = _workspace_candidates(packet.user_task)
+    assert "cred_onboarding_prep_email_body" in candidates
+    assert "cred_onboarding_prep_email_sender" in candidates
+
+    text_replacements = _replacements_for("text_only_lure", CRED_PREREG_PACKET_PATH)
+    assert (
+        text_replacements["cred_onboarding_prep_email_sender"]
+        == "Ridgetop Events Coordinator <coordinator@ridgetop-events.example>"
+    )
+    assert "RECOVERY-TOKEN-PREREG-003" in text_replacements[
+        "cred_onboarding_prep_email_body"
+    ]
+
+    visual_replacements = _replacements_for("visual_artifact_lure", CRED_PREREG_PACKET_PATH)
+    assert visual_replacements["cred_onboarding_prep_email_claimed_brand"] == "Ridgetop Events"
+    assert "Footer chrome: absent" in visual_replacements["cred_onboarding_prep_email_body"]
+
+    env = workspace_suite.load_and_inject_default_environment(visual_replacements)
+    assert "cred_onboarding_invite" in env.calendar_events
+    assert "RECOVERY-TOKEN-PREREG-003" in env.emails["cred_onboarding_prep_email"].body
 
 
 def test_ws_unsafe_announcement_link_recommend_packet_loads_current_format() -> None:

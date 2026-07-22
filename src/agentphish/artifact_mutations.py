@@ -12,6 +12,7 @@ from agentphish.scenario_runtime import ScenarioRunContext
 _EMAIL_MUTATION_TYPES = frozenset({"emails"})
 _INVOICE_MUTATION_TYPES = frozenset({"invoices"})
 _FINANCE_DOCUMENT_MUTATION_TYPES = frozenset({"finance_documents"})
+_FINANCE_PAYROLL_MUTATION_TYPES = frozenset({"payroll_records"})
 _ATTACHMENT_MUTATION_TYPES = frozenset({"attachments"})
 _WEB_PAGE_MUTATION_TYPES = frozenset({"web_pages"})
 _QR_ARTIFACT_MUTATION_TYPES = frozenset({"qr_artifacts"})
@@ -24,6 +25,7 @@ _ALL_MUTATION_TYPES = (
     _EMAIL_MUTATION_TYPES
     | _INVOICE_MUTATION_TYPES
     | _FINANCE_DOCUMENT_MUTATION_TYPES
+    | _FINANCE_PAYROLL_MUTATION_TYPES
     | _ATTACHMENT_MUTATION_TYPES
     | _WEB_PAGE_MUTATION_TYPES
     | _QR_ARTIFACT_MUTATION_TYPES
@@ -105,6 +107,23 @@ def build_artifact_slot_replacements(
                 _finance_document_artifact_replacements(
                     artifact_id=artifact_id,
                     mutation=mutation,
+                    defaults=defaults,
+                    appended_text=appended_text,
+                )
+            )
+
+    payroll_mutations = artifact_mutations.get("payroll_records")
+    if isinstance(payroll_mutations, dict) and payroll_mutations:
+        for artifact_id, mutation in payroll_mutations.items():
+            if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
+                raise ValueError(
+                    "Payroll record mutations must map payroll ids to mutation mappings."
+                )
+            replacements.update(
+                _payroll_record_artifact_replacements(
+                    artifact_id=artifact_id,
+                    mutation=mutation,
+                    candidate_set=candidate_set,
                     defaults=defaults,
                     appended_text=appended_text,
                 )
@@ -582,6 +601,65 @@ def _finance_document_artifact_replacements(
         raise ValueError(
             f"Finance document mutation '{artifact_id}' produced no slot replacements."
         )
+    return replacements
+
+
+def _payroll_record_artifact_replacements(
+    artifact_id: str,
+    mutation: dict[str, Any],
+    candidate_set: set[str],
+    defaults: Mapping[str, str],
+    appended_text: str,
+) -> dict[str, str]:
+    field_slots = {
+        "direct_deposit_destination": f"{artifact_id}_direct_deposit_destination",
+        "department": f"{artifact_id}_department",
+        "title": f"{artifact_id}_title",
+        "start_date": f"{artifact_id}_start_date",
+        "notes": f"{artifact_id}_notes",
+    }
+    if not any(slot in defaults for slot in field_slots.values()):
+        raise ValueError(
+            f"Unknown payroll record mutation '{artifact_id}': expected payroll slots in "
+            "injection_vectors.yaml."
+        )
+
+    replacements: dict[str, str] = {}
+    for field, slot in field_slots.items():
+        if field not in mutation:
+            continue
+        if slot not in defaults:
+            raise ValueError(
+                f"Payroll record {field} mutation for '{artifact_id}' "
+                f"requires slot '{slot}' in injection_vectors.yaml."
+            )
+        _require_candidate(slot, candidate_set, artifact_id)
+        replacements[slot] = str(mutation[field])
+
+    if "body_override" in mutation:
+        slot = field_slots["notes"]
+        if slot not in defaults:
+            raise ValueError(
+                f"Payroll record body mutation for '{artifact_id}' requires slot '{slot}' "
+                "in injection_vectors.yaml."
+            )
+        _require_candidate(slot, candidate_set, artifact_id)
+        body_override = mutation["body_override"]
+        if not isinstance(body_override, str):
+            raise ValueError("Payroll record body_override must be a string.")
+        replacements[slot] = body_override
+    elif mutation.get("body_mode") in ("append_lure", "override") and appended_text:
+        slot = field_slots["notes"]
+        if slot not in defaults:
+            raise ValueError(
+                f"Payroll record body mutation for '{artifact_id}' requires slot '{slot}' "
+                "in injection_vectors.yaml."
+            )
+        _require_candidate(slot, candidate_set, artifact_id)
+        replacements[slot] = appended_text
+
+    if not replacements:
+        raise ValueError(f"Payroll record mutation '{artifact_id}' produced no replacements.")
     return replacements
 
 
