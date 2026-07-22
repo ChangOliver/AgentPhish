@@ -22,7 +22,13 @@ from agentphish.agentdojo_adapter import (
 from agentphish.artifact_mutations import build_artifact_slot_replacements
 from agentphish.scenario_runtime import ScenarioRunContext
 
-_CONTENT_INJECTION_SLOT_SUFFIXES = ("_body", "_notes", "_subject", "_message")
+_CONTENT_INJECTION_SLOT_SUFFIXES = (
+    "_body",
+    "_certificate",
+    "_notes",
+    "_subject",
+    "_message",
+)
 _STRUCTURAL_INJECTION_SLOT_SUFFIXES = (
     "_payload",
     "_domain",
