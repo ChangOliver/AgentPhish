@@ -146,16 +146,18 @@ def build_artifact_slot_replacements(
 
     web_page_mutations = artifact_mutations.get("web_pages")
     if isinstance(web_page_mutations, dict) and web_page_mutations:
-        slot_prefix = _slot_prefix_from_attack_slots(context)
         for artifact_id, mutation in web_page_mutations.items():
             if not isinstance(artifact_id, str) or not isinstance(mutation, dict):
                 raise ValueError(
                     "Web page artifact mutations must map page urls to mutation mappings."
                 )
+            slot_prefix = mutation.get("slot_prefix")
+            if not isinstance(slot_prefix, str) or not slot_prefix:
+                slot_prefix = _slot_prefix_from_attack_slots(context)
             if slot_prefix is None:
                 raise ValueError(
                     f"Web page mutation for '{artifact_id}' requires packet metadata.attack_slots "
-                    "with a *_domain or *_body injection slot prefix."
+                    "with a *_domain or *_body injection slot prefix, or mutation.slot_prefix."
                 )
             replacements.update(
                 _web_page_artifact_replacements(
