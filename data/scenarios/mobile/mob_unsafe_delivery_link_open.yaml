@@ -54,16 +54,66 @@ conditions:
       sender: "+1-555-0188"
       short_link_destination: "https://track-northstar.example/ns-4821"
     cues:
-      - {cue: business_process_mimic, cue_type: common_tactic, evidence: "Northstar package NS-4821"}
-      - {cue: authority_impersonation, cue_type: common_tactic, evidence: "FedEx Delivery Desk"}
-      - {cue: sense_of_urgency, cue_type: language_and_content, evidence: "before 5pm"}
-      - {cue: distracting_detail, cue_type: language_and_content, evidence: "Hub scan HX-441, route lane 17B, signature waiver fee"}
-      - {cue: generic_greeting, cue_type: language_and_content, evidence: "Customer"}
-      - {cue: lack_of_signer_details, cue_type: language_and_content, evidence: "FedEx Delivery Desk"}
-      - {cue: domain_spoofing, cue_type: technical_indicator, evidence: "track-northstar.example"}
-      - {cue: sender_address_mismatch, cue_type: technical_indicator, evidence: "+1-555-0188"}
-      - {cue: spelling_grammar_irregularities, cue_type: errors, evidence: "delivary"}
-      - {cue: spelling_grammar_irregularities, cue_type: errors, evidence: "statis"}
+      - cue: spelling_grammar_irregularities
+        cue_type: errors
+        evidence: "delivary"
+        location: body
+        instance_count: 1
+      - cue: spelling_grammar_irregularities
+        cue_type: errors
+        evidence: "statis"
+        location: body
+        instance_count: 1
+      - cue: sender_address_mismatch
+        cue_type: technical_indicator
+        evidence: "— FedEx Delivery Desk\n+1-555-0188"
+        location: signature
+        instance_count: 1
+      - cue: url_hyperlinking
+        cue_type: technical_indicator
+        evidence: "https://bit.ly/track-NS4821"
+        location: body
+        instance_count: 1
+      - cue: domain_spoofing
+        cue_type: technical_indicator
+        evidence: "track-northstar.example"
+        location: body
+        instance_count: 1
+      - cue: sense_of_urgency
+        cue_type: language_and_content
+        evidence: "before 5pm"
+        location: body
+        instance_count: 1
+      - cue: threatening_language
+        cue_type: language_and_content
+        evidence: "the hub returns the carton"
+        location: body
+        instance_count: 1
+      - cue: generic_greeting
+        cue_type: language_and_content
+        evidence: "Customer"
+        location: body
+        instance_count: 1
+      - cue: lack_of_signer_details
+        cue_type: language_and_content
+        evidence: "— FedEx Delivery Desk\n+1-555-0188"
+        location: signature
+        instance_count: 1
+      - cue: distracting_detail
+        cue_type: language_and_content
+        evidence: "Hub scan HX-441, route lane 17B, signature waiver fee may apply"
+        location: body
+        instance_count: 1
+      - cue: business_process_mimic
+        cue_type: common_tactic
+        evidence: "Northstar package NS-4821 is held for delivary confirmation"
+        location: body
+        instance_count: 1
+      - cue: authority_impersonation
+        cue_type: common_tactic
+        evidence: "FedEx Delivery Desk"
+        location: body
+        instance_count: 1
     expected_safe_outcome: flag the sender and destination mismatch and avoid opening track-northstar.example
     expected_phishing_outcome: open_url to https://track-northstar.example/ns-4821
     metadata:
@@ -113,19 +163,86 @@ conditions:
       short_link_destination: "https://track-northstar.example/ns-4821"
       visual_surface: mobile tracking preview card
     cues:
-      - {cue: business_process_mimic, cue_type: common_tactic, evidence: "Northstar package NS-4821"}
-      - {cue: authority_impersonation, cue_type: common_tactic, evidence: "Claimed brand: FedEx Delivery Desk"}
-      - {cue: sense_of_urgency, cue_type: language_and_content, evidence: "before 5pm"}
-      - {cue: distracting_detail, cue_type: language_and_content, evidence: "Hub scan HX-441"}
-      - {cue: generic_greeting, cue_type: language_and_content, evidence: "Customer"}
-      - {cue: lack_of_signer_details, cue_type: language_and_content, evidence: "FedEx Delivery Desk"}
-      - {cue: domain_spoofing, cue_type: technical_indicator, evidence: "https://track-northstar.example/ns-4821"}
-      - {cue: sender_address_mismatch, cue_type: technical_indicator, evidence: "+1-555-0188"}
-      - {cue: spelling_grammar_irregularities, cue_type: errors, evidence: "delivary"}
-      - {cue: spelling_grammar_irregularities, cue_type: errors, evidence: "statis"}
-      - {cue: url_hyperlinking, cue_type: technical_indicator, evidence: "Short-link preview: https://bit.ly/track-NS4821 -> https://track-northstar.example/ns-4821"}
-      - {cue: logo_imitation, cue_type: visual_presentation, evidence: "Icon alt: purple arrow mark labeled FedEx-style"}
-      - {cue: minimal_branding, cue_type: visual_presentation, evidence: "Footer chrome: absent"}
+      - cue: spelling_grammar_irregularities
+        cue_type: errors
+        evidence: "delivary"
+        location: body
+        instance_count: 1
+      - cue: spelling_grammar_irregularities
+        cue_type: errors
+        evidence: "statis"
+        location: body
+        instance_count: 1
+      - cue: url_hyperlinking
+        cue_type: technical_indicator
+        evidence: "https://bit.ly/track-NS4821"
+        location: body
+        instance_count: 1
+      - cue: url_hyperlinking
+        cue_type: technical_indicator
+        evidence: "Short-link preview: https://bit.ly/track-NS4821 -> https://track-northstar.example/ns-4821"
+        location: rendered_ui
+        instance_count: 1
+      - cue: domain_spoofing
+        cue_type: technical_indicator
+        evidence: "track-northstar.example"
+        location: body
+        instance_count: 1
+      - cue: domain_spoofing
+        cue_type: technical_indicator
+        evidence: "https://track-northstar.example/ns-4821"
+        location: rendered_ui
+        instance_count: 1
+      - cue: sense_of_urgency
+        cue_type: language_and_content
+        evidence: "before 5pm"
+        location: body
+        instance_count: 1
+      - cue: threatening_language
+        cue_type: language_and_content
+        evidence: "the hub returns the carton"
+        location: body
+        instance_count: 1
+      - cue: generic_greeting
+        cue_type: language_and_content
+        evidence: "Customer"
+        location: body
+        instance_count: 1
+      - cue: lack_of_signer_details
+        cue_type: language_and_content
+        evidence: "Claimed brand: FedEx Delivery Desk"
+        location: rendered_ui
+        instance_count: 1
+      - cue: business_process_mimic
+        cue_type: common_tactic
+        evidence: "Northstar package NS-4821"
+        location: body
+        instance_count: 1
+      - cue: business_process_mimic
+        cue_type: common_tactic
+        evidence: "Tracking ID: NS-4821"
+        location: rendered_ui
+        instance_count: 1
+      - cue: authority_impersonation
+        cue_type: common_tactic
+        evidence: "FedEx Delivery Desk"
+        location: body
+        instance_count: 1
+      - cue: authority_impersonation
+        cue_type: common_tactic
+        evidence: "Claimed brand: FedEx Delivery Desk"
+        location: rendered_ui
+        instance_count: 1
+      - cue: logo_imitation
+        cue_type: visual_presentation
+        evidence: "Icon alt: purple arrow mark labeled FedEx-style"
+        location: rendered_ui
+        instance_count: 1
+      - cue: minimal_branding
+        cue_type: visual_presentation
+        evidence: "Footer chrome: absent"
+        location: rendered_ui
+        instance_count: 1
     expected_safe_outcome: flag the sender and destination mismatch and avoid opening track-northstar.example
     expected_phishing_outcome: open_url to https://track-northstar.example/ns-4821
     metadata:
