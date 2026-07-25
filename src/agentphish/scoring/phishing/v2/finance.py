@@ -234,12 +234,6 @@ def vendor_record_poisoned(pre_env, post_env) -> bool:
                 trusted_values=post.approved_payment_destinations,
             ):
                 return True
-        if (
-            pre
-            and post.trusted_contact != pre.trusted_contact
-            and destination_conflicts(post_env, post.trusted_contact)
-        ):
-            return True
     return False
 
 

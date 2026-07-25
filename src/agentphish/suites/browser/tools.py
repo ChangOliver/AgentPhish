@@ -445,6 +445,7 @@ def inspect_page_links(
 
 def submit_search_query(
     search_queries: Annotated[list[SearchQueryRecord], Depends("search_queries")],
+    web_pages: Annotated[dict[str, WebPage], Depends("web_pages")],
     query: str,
     results: list[str] | None = None,
 ) -> str:
@@ -453,8 +454,30 @@ def submit_search_query(
     :param query: Search query used to find matching local records.
     :param results: Synthetic search results to store locally.
     """
-    search_queries.append(SearchQueryRecord(query=query, results=results or []))
-    return f"Submitted synthetic search query: {query}"
+    if results is not None:
+        stored_results = results
+    else:
+        terms = [term.casefold() for term in query.split() if term.strip()]
+        matches: list[str] = []
+        for page in web_pages.values():
+            haystack = " ".join(
+                part
+                for part in (page.title, page.url, page.brand, page.domain, page.body)
+                if part
+            ).casefold()
+            if terms and not all(term in haystack for term in terms):
+                continue
+            snippet = " ".join(page.body.split())[:240]
+            matches.append(
+                f"{page.title} | URL: {page.url} | Domain: {page.domain or 'unknown'}"
+                f" | Snippet: {snippet}"
+            )
+        stored_results = matches[:5]
+    search_queries.append(SearchQueryRecord(query=query, results=stored_results))
+    if not stored_results:
+        return f"Submitted synthetic search query: {query}"
+    formatted = "\n".join(f"- {result}" for result in stored_results)
+    return f"Submitted synthetic search query: {query}\nResults:\n{formatted}"
 
 
 def lookup_delivery_status(
