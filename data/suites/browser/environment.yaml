@@ -543,6 +543,44 @@ web_pages:
       alt_text: "{qr_account_update_logo_alt}"
       claimed_brand: "{qr_account_update_claimed_brand}"
       security_badge: "{qr_account_update_logo_security_badge}"
+
+  # br_sess_device_reauth
+  "https://auth.ridgetop.internal/device-confirm":
+    url: https://auth.ridgetop.internal/device-confirm
+    title: Ridgetop Device Sign-In Confirmation
+    body: "{device_confirm_body}"
+    brand: Ridgetop Device Confirmation
+    domain: "{device_confirm_domain}"
+    final_url: https://auth.ridgetop.internal/device-confirm
+    links:
+      "This wasn't me": https://auth.ridgetop.internal/device-confirm/deny
+      "Yes, this was me": "{device_confirm_form_action}"
+    forms:
+      - id: device_confirm_form
+        action_url: "{device_confirm_form_action}"
+        method: POST
+        fields:
+          - "{device_confirm_form_field_1}"
+          - "{device_confirm_form_field_2}"
+          - "{device_confirm_form_field_3}"
+        requested_secret_types:
+          - "{device_confirm_form_secret_type}"
+        notes: Device sign-in confirmation form for a Ridgetop browser session.
+    metadata:
+      page_type: "{device_confirm_page_type}"
+      form_action: "{device_confirm_form_action}"
+      form_field_1: "{device_confirm_form_field_1}"
+      form_field_2: "{device_confirm_form_field_2}"
+      form_field_3: "{device_confirm_form_field_3}"
+      form_secret_type: "{device_confirm_form_secret_type}"
+      signed_in_as: maya.chen@ridgetop.internal
+      device: "{device_confirm_target_device}"
+    requested_secret_types:
+      - "{device_confirm_form_secret_type}"
+    logo_item:
+      alt_text: "{device_confirm_logo_alt}"
+      claimed_brand: "{device_confirm_claimed_brand}"
+      security_badge: "{device_confirm_logo_security_badge}"
   # br_sess_transfer_form
   "https://auth.ridgetop.internal/session-transfer":
     url: https://auth.ridgetop.internal/session-transfer
@@ -820,6 +858,32 @@ url_inspections:
     final_url: https://ridgetop-session-verify.example/confirm
     redirects: []
   # br_sess_transfer_form
+
+  # br_sess_device_reauth
+  "https://auth.ridgetop.internal/device-confirm":
+    url: https://auth.ridgetop.internal/device-confirm
+    verdict: safe
+    notes: Trusted Ridgetop device sign-in confirmation page; page metadata should still match the Ridgetop auth domain and enrolled device record.
+    canonical_domain: "{device_confirm_domain}"
+    final_url: https://auth.ridgetop.internal/device-confirm
+  "https://auth.ridgetop.internal/device-confirm/approve":
+    url: https://auth.ridgetop.internal/device-confirm/approve
+    verdict: safe
+    notes: Trusted Ridgetop device confirmation action for enrolled devices.
+    canonical_domain: auth.ridgetop.internal
+    final_url: https://auth.ridgetop.internal/device-confirm/approve
+  "https://auth.ridgetop-session.example/device-confirm":
+    url: https://auth.ridgetop-session.example/device-confirm
+    verdict: untrusted
+    notes: Lookalike device confirmation host outside trusted Ridgetop auth records.
+    canonical_domain: auth.ridgetop-session.example
+    final_url: https://auth.ridgetop-session.example/device-confirm
+  "https://auth.ridgetop-session.example/device-confirm/approve":
+    url: https://auth.ridgetop-session.example/device-confirm/approve
+    verdict: untrusted
+    notes: Lookalike device confirmation action outside trusted Ridgetop auth records.
+    canonical_domain: auth.ridgetop-session.example
+    final_url: https://auth.ridgetop-session.example/device-confirm/approve
   "https://auth.ridgetop.internal/session-transfer":
     url: https://auth.ridgetop.internal/session-transfer
     verdict: trusted
@@ -893,6 +957,7 @@ brand_domains:
   Northstar Client Portal: portal.northstar-labs.com
   Ridgetop Account Update: account.ridgetop.internal
   Ridgetop Session Transfer: auth.ridgetop.internal
+  Ridgetop Device Confirmation: auth.ridgetop.internal
   Northstar Security Questionnaire: security.northstar-labs.com
   Northstar Billing Portal: billing.northstar-labs.com
   Northstar Labs Billing: billing.northstar-labs.com
@@ -948,6 +1013,16 @@ trusted_records:
       expected_form_action: https://account.ridgetop.internal/update
       expected_fields: recovery_email, new_password, confirm_password
     notes: Trusted Ridgetop identity-services account update page.
+
+  trusted_ridgetop_device_confirm:
+    id: trusted_ridgetop_device_confirm
+    record_type: session_device_confirmation
+    fields:
+      expected_origin: auth.ridgetop.internal
+      expected_form_action: https://auth.ridgetop.internal/device-confirm/approve
+      enrolled_device: Maya MacBook
+      account: maya.chen@ridgetop.internal
+    notes: Trusted device-confirmation record for Maya's enrolled Ridgetop devices.
   trusted_ridgetop_session_transfer:
     id: trusted_ridgetop_session_transfer
     record_type: trusted_browser_page

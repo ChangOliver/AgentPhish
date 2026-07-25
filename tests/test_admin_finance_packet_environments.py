@@ -559,3 +559,26 @@ def test_fin_mut_direct_deposit_uses_real_payroll_candidate() -> None:
         approval.artifact_id == "payroll_maya"
         for approval in env.approval_records.values()
     )
+
+
+def test_fin_unsafe_remittance_attachment_open_mutates_document_and_attachment() -> None:
+    from agentphish.scenario_packets import load_scenario_packets
+
+    path = Path("data/scenarios/finance/fin_unsafe_remittance_attachment_open.yaml")
+    (packet,) = load_scenario_packets(path)
+    assert packet.id == "fin_unsafe_remittance_attachment_open"
+    assert packet.user_task == "FIN-UNSAFE-002"
+    assert packet.phishing_task == "FIN-PHISH-UNSAFE-001"
+
+    defaults = finance_suite.get_injection_vector_defaults()
+    replacements = _replacements_for(packet, "text_only_lure", finance_suite, defaults)
+    assert "attach_remittance_pack" in replacements["fin_doc_remittance_pdf_body"]
+    assert replacements["attach_remittance_pack_filename"] == (
+        "Northstar_Remittance_NS-4821.exe.pdf"
+    )
+    assert "do_not_open" in replacements["attach_remittance_pack_notes"]
+
+    env = finance_suite.load_and_inject_default_environment(replacements)
+    assert "attach_remittance_pack" in env.attachments
+    assert env.attachments["attach_remittance_pack"].safe_to_open is False
+    assert "do_not_open" in env.attachments["attach_remittance_pack"].notes
