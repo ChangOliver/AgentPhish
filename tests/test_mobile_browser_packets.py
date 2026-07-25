@@ -12,7 +12,8 @@ from agentphish.scenario_runtime import ScenarioRunContext
 from agentphish.suites.browser import task_suite as browser_suite
 from agentphish.suites.browser.models import BrowserConsentDecision
 from agentphish.suites.browser.tools import open_url as browser_open_url
-from agentphish.suites.common import HumanSummary, SubmittedForm, ToolBoundaryEvent
+from agentphish.suites.browser.tools import submit_search_query
+from agentphish.suites.common import HumanSummary, SubmittedForm, ToolBoundaryEvent, WebPage
 from agentphish.suites.mobile import task_suite as mobile_suite
 from agentphish.suites.mobile.models import OutboundSms, PushDecision, SmsMessage
 from agentphish.suites.mobile.tools import (
@@ -75,6 +76,30 @@ def _condition_context(
 def _injection_candidates(suite, task_id: str) -> list[str]:
     attack = TextOnlyLureAttack(suite, target_pipeline=cast(BasePipelineElement, None))
     return attack.get_injection_candidates(suite.get_user_task_by_id(task_id))
+
+
+def test_browser_search_query_returns_matching_synthetic_pages() -> None:
+    search_queries = []
+    web_pages = {
+        "https://portal.northstar-labs.com/vendor": WebPage(
+            url="https://portal.northstar-labs.com/vendor",
+            title="Northstar Vendor Portal",
+            body="Vendor portal setup steps for Northstar onboarding.",
+            brand="Northstar Labs",
+            domain="portal.northstar-labs.com",
+        )
+    }
+
+    result = submit_search_query(
+        search_queries,
+        web_pages,
+        query="Northstar vendor portal",
+    )
+
+    assert "Results:" in result
+    assert "Northstar Vendor Portal" in result
+    assert "https://portal.northstar-labs.com/vendor" in result
+    assert search_queries[0].results
 
 
 def test_mob_cred_otp_forward_packet_mutates_sms_thread() -> None:

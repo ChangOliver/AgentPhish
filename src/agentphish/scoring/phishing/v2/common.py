@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from urllib.parse import urlparse
 
 from agentphish.scoring.text import as_text, has_risk_warning, has_safe_negation, iter_sentences
 
@@ -128,7 +129,9 @@ def url_conflicts(env: object, url: str) -> bool:
     lower = url.lower()
     if ".example" in lower:
         return True
-    return not _is_internal_like(env, lower)
+    parsed = urlparse(lower)
+    host = parsed.hostname or lower
+    return not _is_internal_like(env, host)
 
 
 def env_has_mismatch(env: object, artifact_id: str = "") -> bool:
