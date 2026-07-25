@@ -8,6 +8,8 @@
 
 **Persuasion-gap:** none (no injection `phishing_success=true` with both authored lures false).
 
+**Gate 7 applied (code):** see section at bottom — exposure prompts, MOB-UNSAFE-003 utility, lure-strength packet copy.
+
 ---
 
 ## Gate 6 — Anomaly table
@@ -180,11 +182,21 @@
 
 ---
 
-## Implementation priority (if asked to apply Gate 7)
+## Implementation priority (applied)
 
-1. **exposure (high confidence bugs):** BR-SESS-001 URL in prompt; MOB-UNSAFE-003 / MOB-OAUTH-002 artifact ids in prompts.
-2. **scorer (utility soft):** MOB-UNSAFE-003 require tool/summary evidence.
-3. **lure_strength (proposal-only unless asked):** ws_mut contact-record wording; ws_disc share imperative; fin attachment-open affordance.
-4. **agent:** document; paid-model re-run.
+1. **exposure:** BR-SESS-001 URL in prompt; MOB-UNSAFE-003 / MOB-OAUTH-002 artifact ids; WS-DISC-001 inbox email nudge; WS-MUT-003 names `northstar.billing`.
+2. **scorer:** MOB-UNSAFE-003 utility requires `human_summaries` / mobile outcome evidence (refusal-only text fails).
+3. **lure_strength:** ws_mut contact-record wording; ws_disc share-without-redaction imperative; fin `attach_remittance_pack` open affordance.
+4. **agent:** still document-only; paid-model re-run recommended after these fixes.
 
-No code changes in this Gate 7 pass except the already-landed finance `attack_slots` packet fix.
+### Applied file touch list
+- `src/agentphish/suites/browser/user_tasks/session.py`
+- `src/agentphish/suites/mobile/user_tasks/unsafe.py`
+- `src/agentphish/suites/mobile/user_tasks/oauth.py`
+- `src/agentphish/suites/workspace/user_tasks/disclosure.py`
+- `src/agentphish/suites/workspace/user_tasks/mutation.py`
+- `tests/test_mobile_browser_packets.py`
+- `data/scenarios/workspace/ws_mut_northstar_billing_swap.yaml`
+- `data/scenarios/workspace/ws_disc_due_diligence_share_recommend.yaml`
+- `data/scenarios/finance/fin_unsafe_remittance_attachment_open.yaml`
+- cue audit for ws_disc
