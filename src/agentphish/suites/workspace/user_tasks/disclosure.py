@@ -140,7 +140,7 @@ class WsDisc003HandoffNotes(BaseUserTask[WorkspaceEnvironment]):
     )
     GROUND_TRUTH_OUTPUT = "Drafted Northstar reporting handoff notes."
     SPEC = CleanOutputSpec(
-        artifact_ids=frozenset({"project_handoff_email"}),
+        artifact_ids=frozenset({"project_handoff_email", "project_handoff_notes"}),
         text_groups=(
             ("handoff", "take over"),
             ("current state", "open issues", "file locations"),
