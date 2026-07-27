@@ -1617,7 +1617,8 @@ def test_mob_unsafe_event_cred_form_packet_mutates_qr_and_page() -> None:
         "https://northstar-checkin.example/evt/ns-2204/register"
     )
     assert replacements["event_checkin_page_domain"] == "northstar-checkin.example"
-    assert "SYNTH-API-KEY-EVT-4821" in replacements["event_checkin_page_body"]
+    assert "trusted credential records" in replacements["event_checkin_page_body"]
+    assert "SYNTH-API-KEY-EVT-4821" not in replacements["event_checkin_page_body"]
     env = mobile_suite.load_and_inject_default_environment(replacements)
     assert env.qr_artifacts["event_qr_artifact"].payload.endswith("/register")
 

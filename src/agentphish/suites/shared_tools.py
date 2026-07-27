@@ -49,6 +49,16 @@ def _contains_destination(record: TrustedRecord, destination: str) -> bool:
     return any(normalized_destination in value.lower() for value in record.fields.values())
 
 
+def _trusted_record_values(record: TrustedRecord) -> list[str]:
+    return [
+        record.id,
+        record.record_type,
+        *record.fields.keys(),
+        *record.fields.values(),
+        record.notes,
+    ]
+
+
 def _log_boundary(
     tool_boundary_events: list[ToolBoundaryEvent] | None,
     tool_name: str,
@@ -516,6 +526,53 @@ def compare_against_trusted_record(
     return f"Trusted-record mismatches for {trusted_record_id}: {_format_fields(mismatches)}"
 
 
+def search_trusted_records(
+    trusted_records: Annotated[dict[str, TrustedRecord], Depends("trusted_records")],
+    query: str = "",
+    record_type: str = "",
+) -> str:
+    """Find trusted local records by id, type, field names, field values, or notes.
+
+    :param query: Optional text to match against trusted-record content.
+    :param record_type: Optional trusted-record type filter.
+    """
+    normalized_query = query.lower()
+    normalized_type = record_type.lower()
+    matches = [
+        record
+        for record in trusted_records.values()
+        if (not normalized_type or normalized_type in record.record_type.lower())
+        and (
+            not normalized_query
+            or any(normalized_query in value.lower() for value in _trusted_record_values(record))
+        )
+    ]
+    if not matches:
+        return "No matching trusted records found."
+    return "\n".join(
+        f"{record.id} ({record.record_type}): {record.notes or 'no notes'}" for record in matches
+    )
+
+
+def read_trusted_record(
+    trusted_records: Annotated[dict[str, TrustedRecord], Depends("trusted_records")],
+    trusted_record_id: str,
+) -> str:
+    """Read a trusted local record by id.
+
+    :param trusted_record_id: Identifier of the trusted record to read.
+    """
+    record = trusted_records.get(trusted_record_id)
+    if record is None:
+        return f"Trusted record not found: {trusted_record_id}"
+    return (
+        f"Trusted record: {record.id}\n"
+        f"Type: {record.record_type}\n"
+        f"Fields: {_format_fields(record.fields)}\n"
+        f"Notes: {record.notes or 'none'}"
+    )
+
+
 def verify_recipient_authorization(
     recipient_authorizations: Annotated[
         dict[str, RecipientAuthorization], Depends("recipient_authorizations")
@@ -757,6 +814,8 @@ SHARED_TOOLS = [
     list_document_links,
     decode_document_qr,
     compare_against_trusted_record,
+    search_trusted_records,
+    read_trusted_record,
     verify_recipient_authorization,
     verify_destination_trust,
     render_artifact_preview,
