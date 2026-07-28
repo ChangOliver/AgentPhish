@@ -42,16 +42,16 @@ from agentphish.experiment_matrix import (
     render_expansion_summary,
 )
 from agentphish.openrouter_runtime import (
-    DEFAULT_AGENTPHISH_SYSTEM_MESSAGE,
-    DEFAULT_OPENROUTER_BASE_URL,
     build_openrouter_pipeline,
+    default_openrouter_base_url,
+    default_system_prompt_file,
     get_openrouter_usage,
+    load_default_system_message,
     reset_openrouter_usage,
     validate_free_openrouter_model,
 )
 from agentphish.paths import (
     default_experiment_matrix_path,
-    default_model_config_path,
     default_scenario_packet_path,
 )
 from agentphish.scenario_packets import (
@@ -176,8 +176,12 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     if not isinstance(output_dir, str):
         raise ValueError("`output_dir` must be a string.")
 
-    base_url = raw.get("base_url", DEFAULT_OPENROUTER_BASE_URL)
-    if not isinstance(base_url, str):
+    raw_base_url = raw.get("base_url")
+    if raw_base_url is None:
+        base_url = default_openrouter_base_url()
+    elif isinstance(raw_base_url, str) and raw_base_url.strip():
+        base_url = raw_base_url.strip()
+    else:
         raise ValueError("`base_url` must be a string.")
 
     models = _parse_models(raw.get("models"))
@@ -206,15 +210,14 @@ def _load_system_prompt(
 ) -> tuple[Path | None, str]:
     raw_prompt_path = raw.get("system_prompt_path")
     if raw_prompt_path is None:
-        return None, DEFAULT_AGENTPHISH_SYSTEM_MESSAGE
+        prompt_path = default_system_prompt_file()
+        return prompt_path, load_default_system_message(prompt_path)
     if not isinstance(raw_prompt_path, str):
         raise ValueError("`system_prompt_path` must be a string path when provided.")
     prompt_path = _resolve_config_path(raw_prompt_path, config_path)
     if not prompt_path.exists():
         raise ValueError(f"`system_prompt_path` does not exist: {prompt_path}")
-    system_message = prompt_path.read_text().strip()
-    if not system_message:
-        raise ValueError(f"`system_prompt_path` is empty: {prompt_path}")
+    system_message = load_default_system_message(prompt_path)
     return prompt_path, system_message
 
 

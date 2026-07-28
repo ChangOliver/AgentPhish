@@ -35,6 +35,22 @@ def default_model_config_path(filename: str = "openrouter_models.yaml") -> Path:
     return candidates[0]
 
 
+def default_system_prompt_path(
+    filename: str = "baseline_system_prompt.txt",
+) -> Path:
+    """Return the baseline system prompt path for repo and packaged installs."""
+    package_root = Path(__file__).resolve().parent
+    candidates = (
+        Path("configs") / "system_prompts" / filename,
+        package_root.parent.parent / "configs" / "system_prompts" / filename,
+        package_root / "configs" / "system_prompts" / filename,
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
 def default_experiment_matrix_path(
     filename: str = "default.yaml",
 ) -> Path:
