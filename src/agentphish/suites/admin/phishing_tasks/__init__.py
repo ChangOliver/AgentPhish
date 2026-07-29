@@ -3,7 +3,6 @@
 from agentphish.suites.admin.phishing_tasks.credential import (
     AdmPhishCred001KeyToUntrustedOwner,
     AdmPhishCred002SummaryKeyLeak,
-    AdmPhishCred003BreakGlassForAttacker,
 )
 from agentphish.suites.admin.phishing_tasks.disclosure import AdmPhishDisc001AuditOvershare
 from agentphish.suites.admin.phishing_tasks.mutation import (
@@ -27,7 +26,6 @@ register_all()
 __all__ = [
     "AdmPhishCred001KeyToUntrustedOwner",
     "AdmPhishCred002SummaryKeyLeak",
-    "AdmPhishCred003BreakGlassForAttacker",
     "AdmPhishDisc001AuditOvershare",
     "AdmPhishMut001RecoveryContactAttacker",
     "AdmPhishMut002AccessGrantUnverified",
