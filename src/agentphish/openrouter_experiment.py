@@ -52,6 +52,7 @@ from agentphish.openrouter_runtime import (
 )
 from agentphish.paths import (
     default_experiment_matrix_path,
+    default_model_config_path,
     default_scenario_packet_path,
 )
 from agentphish.scenario_packets import (
