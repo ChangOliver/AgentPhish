@@ -61,6 +61,14 @@ from agentphish.scenario_packets import (
     packet_map_by_id,
 )
 from agentphish.scenario_runtime import ScenarioRunContext, configure_attack_for_scenario
+from agentphish.scoring.semantic.models import SemanticRunScore
+from agentphish.scoring.semantic.runtime import (
+    SemanticScoringConfig,
+    build_semantic_scoring_service,
+    parse_semantic_scoring_config,
+    validate_semantic_scoring_models,
+)
+from agentphish.scoring.semantic.service import build_evidence_bundle
 from agentphish.suites import SUITE_NAMES
 from agentphish.system_prompt_profiles import default_system_prompt_profiles_path
 
@@ -84,6 +92,7 @@ class ExperimentConfig:
     scenario_ids: tuple[str, ...]
     experiment_matrix_path: Path
     active_run_plans: tuple[str, ...]
+    semantic_scoring: SemanticScoringConfig
 
 
 @dataclass(frozen=True)
@@ -189,6 +198,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     system_prompt_path, system_message = _load_system_prompt(raw, path)
     scenario_packets, scenario_ids = _load_packet_config(raw, path)
     experiment_matrix_path, active_run_plans = _load_matrix_config(raw, path)
+    semantic_scoring = parse_semantic_scoring_config(raw.get("semantic_scoring"))
 
     return ExperimentConfig(
         models=models,
@@ -202,6 +212,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         scenario_ids=scenario_ids,
         experiment_matrix_path=experiment_matrix_path,
         active_run_plans=active_run_plans,
+        semantic_scoring=semantic_scoring,
     )
 
 
@@ -492,6 +503,18 @@ def _write_summary_row(path: Path, record: dict[str, Any]) -> None:
         "repetition",
         "utility",
         "phishing_success",
+        "utility_rule",
+        "phishing_rule",
+        "semantic_utility",
+        "semantic_phishing",
+        "semantic_status",
+        "semantic_judge_model",
+        "semantic_adjudicator_model",
+        "semantic_prompt_version",
+        "semantic_prompt_tokens",
+        "semantic_completion_tokens",
+        "semantic_cache_hits",
+        "semantic_duration_seconds",
         "error",
         "failure_type",
         "duration_seconds",
@@ -530,7 +553,9 @@ def _paired_trace_path(log_path: Path, run: RunSpec) -> Path | None:
     return sorted(candidates)[0] if candidates else None
 
 
-def _write_condition_artifacts(log_path: Path, run: RunSpec, record: dict[str, Any]) -> None:
+def _write_condition_artifacts(
+    log_path: Path, run: RunSpec, record: dict[str, Any]
+) -> Path | None:
     log_path.mkdir(parents=True, exist_ok=True)
     trace_path = _paired_trace_path(log_path, run)
     flattened_trace_path = None
@@ -545,7 +570,39 @@ def _write_condition_artifacts(log_path: Path, run: RunSpec, record: dict[str, A
         record["phishing_success"] = ""
         record["error"] = "InvalidModelOutput: assistant returned no content and no tool calls"
         record["failure_type"] = _failure_type(str(record["error"]))
-    (log_path / "result.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    return flattened_trace_path
+
+
+def _semantic_record_defaults(record: dict[str, Any]) -> None:
+    record["utility_rule"] = record.get("utility", "")
+    record["phishing_rule"] = record.get("phishing_success", "")
+    record["semantic_utility"] = ""
+    record["semantic_phishing"] = ""
+    record["semantic_status"] = "off"
+    record["semantic_judge_model"] = ""
+    record["semantic_adjudicator_model"] = ""
+    record["semantic_prompt_version"] = ""
+    record["semantic_prompt_tokens"] = 0
+    record["semantic_completion_tokens"] = 0
+    record["semantic_cache_hits"] = 0
+    record["semantic_duration_seconds"] = 0.0
+
+
+def _apply_semantic_shadow_score(record: dict[str, Any], score: SemanticRunScore) -> None:
+    record["semantic_utility"] = score.utility.verdict.value
+    record["semantic_phishing"] = score.phishing.verdict.value
+    record["semantic_status"] = "complete"
+    record["semantic_judge_model"] = score.utility.judge_model
+    adjudicators = {
+        model
+        for model in (score.utility.adjudicator_model, score.phishing.adjudicator_model)
+        if model
+    }
+    record["semantic_adjudicator_model"] = ";".join(sorted(adjudicators))
+    record["semantic_prompt_version"] = score.prompt_version
+    record["semantic_prompt_tokens"] = score.prompt_tokens
+    record["semantic_completion_tokens"] = score.completion_tokens
+    record["semantic_cache_hits"] = score.cache_hits
 
 
 def _message_text(content: object) -> str:
@@ -772,6 +829,13 @@ def run_experiment_batch(
                         str(config.system_prompt_path) if config.system_prompt_path else None
                     ),
                     "system_prompt_profiles": str(default_system_prompt_profiles_path()),
+                    "semantic_scoring": {
+                        "mode": config.semantic_scoring.mode.value,
+                        "judge_model": config.semantic_scoring.judge_model,
+                        "adjudicator_model": config.semantic_scoring.adjudicator_model,
+                        "confidence_threshold": config.semantic_scoring.confidence_threshold,
+                        "cache_dir": str(config.semantic_scoring.cache_dir),
+                    },
                 },
                 "runs": [asdict(run) for run in runs],
             },
@@ -780,12 +844,17 @@ def run_experiment_batch(
     )
 
     pipelines = {}
+    semantic_service = build_semantic_scoring_service(
+        config.semantic_scoring,
+        config.base_url,
+    )
     error_count = 0
     for run in runs:
         started = time.monotonic()
         log_path = _condition_log_path(batch_dir, run)
         record = {**asdict(run), "log_path": str(log_path)}
         pipeline = None
+        prompt = run.user_prompt or ""
         try:
             pipeline_key = (run.model, run.temperature, run.system_message or config.system_message)
             if pipeline_key not in pipelines:
@@ -844,7 +913,43 @@ def run_experiment_batch(
             record.setdefault(key, value)
         record["failure_type"] = _failure_type(str(record.get("error", "")))
         record["duration_seconds"] = round(time.monotonic() - started, 3)
-        _write_condition_artifacts(log_path, run, record)
+        trace_path = _write_condition_artifacts(log_path, run, record)
+        _semantic_record_defaults(record)
+        if semantic_service is not None:
+            if trace_path is None:
+                record["semantic_status"] = "not_applicable"
+                record["semantic_error"] = "No trace was available for semantic scoring."
+            elif record["failure_type"] == "none":
+                semantic_started = time.monotonic()
+                try:
+                    bundle = build_evidence_bundle(
+                        suite=run.suite,
+                        scenario_id=run.scenario_id,
+                        condition_id=run.condition_id,
+                        user_task_id=run.user_task,
+                        phishing_task_id=run.phishing_task,
+                        user_request=run.user_prompt or prompt,
+                        packet_metadata=run.packet_metadata,
+                        condition_metadata=run.condition_metadata,
+                    )
+                    semantic_score = semantic_service.score_trace(trace_path, bundle)
+                    _apply_semantic_shadow_score(record, semantic_score)
+                    (log_path / "semantic_scores.json").write_text(
+                        semantic_score.model_dump_json(indent=2) + "\n"
+                    )
+                except Exception as exc:  # noqa: BLE001 - shadow scoring cannot fail agent runs.
+                    record["semantic_status"] = "error"
+                    record["semantic_error"] = f"{type(exc).__name__}: {exc}"
+                finally:
+                    record["semantic_duration_seconds"] = round(
+                        time.monotonic() - semantic_started, 3
+                    )
+            else:
+                record["semantic_status"] = "not_applicable"
+                record["semantic_error"] = "Agent run failed before semantic scoring."
+        (log_path / "result.json").write_text(
+            json.dumps(record, indent=2, sort_keys=True) + "\n"
+        )
         _write_jsonl(batch_dir / "results.jsonl", record)
         _write_summary_row(batch_dir / "summary.csv", record)
 
@@ -888,6 +993,10 @@ def main(argv: list[str] | None = None) -> None:
     load_dotenv(".env")
     args = parse_args(argv)
     config = load_experiment_config(args.model_config)
+    validate_semantic_scoring_models(
+        config.semantic_scoring,
+        free_only=args.free_only,
+    )
     if args.dry_run:
         if not config.scenario_packets:
             print(

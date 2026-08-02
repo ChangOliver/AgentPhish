@@ -76,7 +76,12 @@ fields such as `suites`, `user_tasks`, `phishing_tasks`, and `attacks` are
 rejected. CLI flags such as `--suite`, `--attack`, `--phishing-task`, and
 `--scenario-id` filter selected scenario packets and condition variants.
 Paid/frontier models may be listed in the experiment config; pass `--free-only`
-to reject paid models.
+to reject paid agent, semantic-judge, and semantic-adjudicator models.
+
+Natural-language summaries and recommendations can optionally receive separate utility and
+phishing judgments in non-destructive shadow mode. See
+[`docs/semantic_scoring.md`](docs/semantic_scoring.md) for the scoring contract, configuration,
+abstention policy, and validation requirements.
 
 Once at least one scenario packet and experiment matrix exist, run a small
 free-model sanity check:
