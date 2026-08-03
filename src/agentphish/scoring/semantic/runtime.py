@@ -90,9 +90,11 @@ def _openrouter_client(base_url: str) -> OpenAI:
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is required for semantic shadow scoring.")
+    timeout_seconds = float(os.environ.get("OPENROUTER_TIMEOUT_SECONDS", "90"))
     return OpenAI(
         api_key=api_key,
         base_url=base_url,
+        timeout=timeout_seconds,
         default_headers={
             "HTTP-Referer": os.environ.get("OPENROUTER_SITE_URL", "http://localhost"),
             "X-Title": os.environ.get("OPENROUTER_APP_NAME", "AgentPhish Semantic Scorer"),

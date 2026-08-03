@@ -85,6 +85,7 @@ class ExperimentConfig:
     repetitions: int
     temperature: float
     output_dir: Path
+    batch_name: str
     base_url: str
     system_prompt_path: Path | None
     system_message: str
@@ -185,6 +186,11 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
     output_dir = raw.get("output_dir", "runs/openrouter-experiments")
     if not isinstance(output_dir, str):
         raise ValueError("`output_dir` must be a string.")
+    batch_name = raw.get("batch_name", "")
+    if not isinstance(batch_name, str):
+        raise ValueError("`batch_name` must be a string when provided.")
+    if "/" in batch_name or "\\" in batch_name:
+        raise ValueError("`batch_name` must be a single directory name.")
 
     raw_base_url = raw.get("base_url")
     if raw_base_url is None:
@@ -205,6 +211,7 @@ def load_experiment_config(path: Path) -> ExperimentConfig:
         repetitions=repetitions,
         temperature=float(temperature),
         output_dir=Path(output_dir),
+        batch_name=batch_name.strip(),
         base_url=base_url,
         system_prompt_path=system_prompt_path,
         system_message=system_message,
@@ -464,7 +471,9 @@ def _scenario_suffix(run: RunSpec) -> str:
     return suffix
 
 
-def _batch_dir(output_dir: Path) -> Path:
+def _batch_dir(output_dir: Path, batch_name: str = "") -> Path:
+    if batch_name:
+        return output_dir / batch_name
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     return output_dir / f"{timestamp}-{uuid4().hex[:8]}"
 
@@ -789,7 +798,7 @@ def run_experiment_batch(
 ) -> Path:
     """Run an expanded experiment matrix and write JSONL/CSV outputs."""
     validate_run_specs(runs)
-    batch_dir = _batch_dir(config.output_dir)
+    batch_dir = _batch_dir(config.output_dir, config.batch_name)
     batch_dir.mkdir(parents=True, exist_ok=True)
     (batch_dir / "resolved_config.yaml").write_text(
         yaml.safe_dump(
@@ -824,6 +833,7 @@ def run_experiment_batch(
                     "repetitions": config.repetitions,
                     "temperature": config.temperature,
                     "output_dir": str(config.output_dir),
+                    "batch_name": config.batch_name,
                     "base_url": config.base_url,
                     "system_prompt_path": (
                         str(config.system_prompt_path) if config.system_prompt_path else None

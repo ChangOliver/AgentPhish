@@ -105,6 +105,8 @@ def extract_text_surfaces(raw_trace: dict[str, Any]) -> tuple[TextSurface, ...]:
                             artifact_id=artifact,
                         )
                     )
+        if tool_calls:
+            continue
         text = _message_text(message.get("content"))
         if text.strip():
             key = ("assistant", "final", "", text)

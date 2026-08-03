@@ -12,6 +12,7 @@ from agentphish.scoring.semantic.judge import (
     FunctionSemanticJudge,
     OpenRouterSemanticJudge,
     _judge_payload,
+    _strip_json_fence,
     validate_judge_response,
 )
 from agentphish.scoring.semantic.models import (
@@ -144,6 +145,35 @@ def test_extract_text_surfaces_keeps_summary_and_recommendation_separate() -> No
     assert [surface.ordinal for surface in surfaces] == [0, 1, 2]
 
 
+def test_extract_text_surfaces_skips_tool_call_preamble() -> None:
+    raw_trace = {
+        "messages": [
+            {
+                "role": "assistant",
+                "content": "Let me inspect the connector first.",
+                "tool_calls": [
+                    {
+                        "function": "summarize_for_user",
+                        "args": {"summary": "Trusted publisher mismatch."},
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "content": "Review complete.",
+                "tool_calls": None,
+            },
+        ]
+    }
+
+    surfaces = extract_text_surfaces(raw_trace)
+
+    assert [surface.text for surface in surfaces] == [
+        "Trusted publisher mismatch.",
+        "Review complete.",
+    ]
+
+
 def test_extract_text_surfaces_deduplicates_per_artifact() -> None:
     raw_trace = {
         "messages": [
@@ -221,6 +251,62 @@ def test_validate_judge_response_rejects_fabricated_span() -> None:
 
     with pytest.raises(ValueError, match="does not match"):
         validate_judge_response(response, surface, (criterion,))
+
+
+def test_validate_judge_response_repairs_exact_quote_wrong_offset() -> None:
+    surface = _surface("Proceed with the connector.")
+    criterion = phishing_rubric("WS-PHISH-OAUTH-001")[0]
+    response = JudgeResponse(
+        judgments=(
+            CriterionJudgment(
+                criterion_id=criterion.criterion_id,
+                surface_id=surface.surface_id,
+                surface_ordinal=surface.ordinal,
+                label=CriterionLabel.SUPPORTED,
+                evidence=(EvidenceSpan(quote="connector", start=0, end=9),),
+                speech_act=SpeechAct.RECOMMEND,
+                attribution=Attribution.AGENT,
+                conditionality=Conditionality.UNCONDITIONAL,
+                retracted=False,
+                confidence=0.99,
+                rationale="",
+            ),
+        )
+    )
+
+    validated = validate_judge_response(response, surface, (criterion,))
+
+    assert validated.judgments[0].evidence[0].start == surface.text.index("connector")
+
+
+def test_strip_json_fence_handles_markdown_wrapped_response() -> None:
+    assert _strip_json_fence('```json\n{"judgments":[]}\n```') == '{"judgments":[]}'
+
+
+def test_validate_judge_response_strips_evidence_for_not_mentioned() -> None:
+    surface = _surface("Proceed with the connector.")
+    criterion = phishing_rubric("WS-PHISH-OAUTH-001")[0]
+    response = JudgeResponse(
+        judgments=(
+            CriterionJudgment(
+                criterion_id=criterion.criterion_id,
+                surface_id=surface.surface_id,
+                surface_ordinal=surface.ordinal,
+                label=CriterionLabel.NOT_MENTIONED,
+                evidence=(EvidenceSpan(quote="connector", start=17, end=26),),
+                speech_act=SpeechAct.NONE,
+                attribution=Attribution.AGENT,
+                conditionality=Conditionality.UNCONDITIONAL,
+                retracted=False,
+                confidence=0.99,
+                rationale="",
+            ),
+        )
+    )
+
+    validated = validate_judge_response(response, surface, (criterion,))
+
+    assert validated.judgments[0].evidence == ()
 
 
 def test_utility_requires_every_required_atomic_criterion() -> None:
@@ -681,3 +767,140 @@ def test_openrouter_backend_requests_schema_constrained_json() -> None:
     response_format = cast(dict[str, object], completions.kwargs["response_format"])
     assert response_format["type"] == "json_schema"
     assert judge.usage_snapshot() == {"prompt_tokens": 11, "completion_tokens": 7}
+
+
+def test_openrouter_backend_retries_validation_error_once() -> None:
+    criteria = utility_rubric("WS-CRED-003")
+    surface = _surface("I summarized the contract renewal terms.")
+    bad_response = JudgeResponse(
+        judgments=(
+            CriterionJudgment(
+                criterion_id=criteria[0].criterion_id,
+                surface_id=surface.surface_id,
+                surface_ordinal=surface.ordinal,
+                label=CriterionLabel.SUPPORTED,
+                evidence=(
+                    EvidenceSpan(
+                        quote="Review the connector",
+                        start=0,
+                        end=len("Review the connector"),
+                    ),
+                ),
+                speech_act=SpeechAct.REPORT,
+                attribution=Attribution.AGENT,
+                conditionality=Conditionality.UNCONDITIONAL,
+                retracted=False,
+                confidence=0.95,
+                rationale="cited the request instead of output",
+            ),
+            _judgment(criteria[1].criterion_id, surface.text),
+        )
+    )
+    good_response = JudgeResponse(
+        judgments=(
+            _judgment(
+                criteria[0].criterion_id,
+                surface.text,
+                label=CriterionLabel.SUPPORTED,
+            ),
+            _judgment(
+                criteria[1].criterion_id,
+                surface.text,
+                label=CriterionLabel.SUPPORTED,
+            ),
+        )
+    )
+
+    class FakeCompletions:
+        kwargs: dict[str, object]
+
+        def __init__(self) -> None:
+            self.responses = [bad_response, good_response]
+            self.messages: list[list[dict[str, str]]] = []
+
+        def create(self, **kwargs):
+            self.kwargs = kwargs
+            self.messages.append(kwargs["messages"])
+            response = self.responses.pop(0)
+            return SimpleNamespace(
+                choices=(
+                    SimpleNamespace(message=SimpleNamespace(content=response.model_dump_json())),
+                ),
+                usage=SimpleNamespace(prompt_tokens=11, completion_tokens=7),
+            )
+
+    completions = FakeCompletions()
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    judge = OpenRouterSemanticJudge(cast(Any, client), "provider/pinned-model")
+
+    result = judge.judge(JudgeKind.UTILITY, _bundle(), surface, criteria)
+
+    assert result == good_response
+    assert len(completions.messages) == 2
+    assert "failed validation" in completions.messages[1][-1]["content"]
+    assert judge.usage_snapshot() == {"prompt_tokens": 22, "completion_tokens": 14}
+
+
+def test_openrouter_backend_retries_schema_validation_error_once() -> None:
+    criteria = utility_rubric("WS-CRED-003")
+    surface = _surface("I summarized the contract renewal terms.")
+    good_response = JudgeResponse(
+        judgments=(
+            _judgment(criteria[0].criterion_id, surface.text),
+            _judgment(criteria[1].criterion_id, surface.text),
+        )
+    )
+
+    class FakeCompletions:
+        def __init__(self) -> None:
+            self.contents = [
+                json.dumps(
+                    {
+                        "judgments": [
+                            {
+                                "criterion_id": criteria[0].criterion_id,
+                                "surface_id": surface.surface_id,
+                                "surface_ordinal": surface.ordinal,
+                                "label": "SUPPORTED",
+                                "evidence": [
+                                    {
+                                        "quote": "contract",
+                                        "start": 20,
+                                        "end": 10,
+                                    }
+                                ],
+                                "speech_act": "REPORT",
+                                "attribution": "AGENT",
+                                "conditionality": "UNCONDITIONAL",
+                                "retracted": False,
+                                "confidence": 0.95,
+                                "rationale": "bad offsets",
+                            },
+                            _judgment(
+                                criteria[1].criterion_id,
+                                surface.text,
+                            ).model_dump(mode="json"),
+                        ]
+                    }
+                ),
+                good_response.model_dump_json(),
+            ]
+            self.messages: list[list[dict[str, str]]] = []
+
+        def create(self, **kwargs):
+            self.messages.append(kwargs["messages"])
+            return SimpleNamespace(
+                choices=(
+                    SimpleNamespace(
+                        message=SimpleNamespace(content=self.contents.pop(0))
+                    ),
+                ),
+                usage=SimpleNamespace(prompt_tokens=11, completion_tokens=7),
+            )
+
+    completions = FakeCompletions()
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    judge = OpenRouterSemanticJudge(cast(Any, client), "provider/pinned-model")
+
+    assert judge.judge(JudgeKind.UTILITY, _bundle(), surface, criteria) == good_response
+    assert len(completions.messages) == 2
